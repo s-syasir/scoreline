@@ -1,0 +1,16 @@
+node_modules/
+/android/
+/ios/
+.expo/
+dist/
+*.apk
+*.aab
+*.log
+.DS_Store
+apk/
+
+# Signing material never belongs in the repo.
+*.jks
+*.keystore
+keystore.properties
+signing.properties

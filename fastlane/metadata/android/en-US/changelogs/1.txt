@@ -1,0 +1,6 @@
+First public release.
+
+- Scores, match centre, squads and injuries, news and transfers
+- Alerts and pinned live scores without Google Play Services, with per-match mute
+- Daily briefings at times you choose
+- Backup and restore to a folder you pick

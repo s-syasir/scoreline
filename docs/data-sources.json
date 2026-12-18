@@ -1,0 +1,202 @@
+{
+  "intro": "Scoreline reads ESPN's public site API (unofficial, keyless) and BBC Sport RSS. If one of those changes or disappears, these are the alternatives that have been tested. `scripts/api_probe.py` checks the sources in use; `--backups` re-tests the list below. Prefer a keyless source the app can call directly from the phone; a key that would have to ship inside the APK isn't usable.",
+  "primary": [
+    {
+      "url": "site.api.espn.com/apis/site/v2/sports/{sport}/{league}/…",
+      "covers": "Scoreboards, match summaries, teams, schedules, rosters, injuries, depth charts, news, transactions (app and Kotlin tracker)"
+    },
+    {
+      "url": "site.api.espn.com/apis/v2/sports/{sport}/{league}/standings",
+      "covers": "League tables"
+    },
+    {
+      "url": "feeds.bbci.co.uk/sport/football/gossip/rss.xml",
+      "covers": "Transfer gossip"
+    },
+    {
+      "url": "feeds.bbci.co.uk/sport/football/rss.xml",
+      "covers": "Football news"
+    }
+  ],
+  "backups": [
+    {
+      "name": "ESPN site API, web host",
+      "covers": "Everything the app uses, same paths and JSON",
+      "url": "https://site.web.api.espn.com/apis/site/v2/sports/soccer/eng.1/scoreboard",
+      "expect": [
+        "leagues[0].name",
+        "events"
+      ],
+      "docs": "https://site.web.api.espn.com/apis/site/v2/sports/soccer/eng.1/scoreboard",
+      "notes": "First fallback: swap the hostname in `SITE`/`V2` (src/api) and Tracker.kt. Same backend, so it shares ESPN's fate if the API itself is retired.",
+      "status": "works",
+      "checked": "2026-12-18"
+    },
+    {
+      "name": "ESPN core API",
+      "covers": "Events, competitors, scores, athletes, standings in depth",
+      "url": "https://sports.core.api.espn.com/v2/sports/basketball/leagues/nba/events?dates={ymd}",
+      "expect": [
+        "items[].$ref"
+      ],
+      "docs": "https://sports.core.api.espn.com/v2/sports/basketball/leagues/nba",
+      "notes": "Normalised and stable but every object is a `$ref` link, so one screen needs many requests. Fallback if the site API's shape breaks.",
+      "status": "works",
+      "checked": "2026-12-18"
+    },
+    {
+      "name": "ESPN CDN scoreboard",
+      "covers": "Scoreboard + news per league",
+      "url": "https://cdn.espn.com/core/nba/scoreboard?xhr=1",
+      "expect": [
+        "content.sbData.events[].id"
+      ],
+      "docs": "https://cdn.espn.com/core/nba/scoreboard?xhr=1",
+      "notes": "Feeds espn.com pages; `content.sbData` has the same event shape as the site API scoreboard. Paths use ESPN's web slugs (nba, soccer).",
+      "status": "works",
+      "checked": "2026-12-18"
+    },
+    {
+      "name": "NHL web API",
+      "covers": "NHL scores, game centre, box scores, standings, rosters, schedules",
+      "url": "https://api-web.nhle.com/v1/standings/now",
+      "expect": [
+        "standings[].teamAbbrev.default",
+        "standings[].points"
+      ],
+      "docs": "https://github.com/Zmalski/NHL-API-Reference",
+      "notes": "Official and keyless (follow redirects). Live: /v1/score/now, /v1/gamecenter/{id}/boxscore, /v1/roster/{team}/current. Team ids are abbreviations, not ESPN ids.",
+      "status": "works",
+      "checked": "2026-12-18"
+    },
+    {
+      "name": "MLB StatsAPI",
+      "covers": "MLB schedule, live game feed, box scores, standings, rosters, transactions incl. IL moves",
+      "url": "https://statsapi.mlb.com/api/v1/teams?sportId=1",
+      "expect": [
+        "teams[].id",
+        "teams[].name"
+      ],
+      "docs": "https://github.com/toddrob99/MLB-StatsAPI/wiki/Endpoints",
+      "notes": "Official and keyless. Live: /api/v1.1/game/{gamePk}/feed/live. IL placements in /api/v1/transactions can stand in for injuries. Copyright notice limits use to personal, non-commercial.",
+      "status": "works",
+      "checked": "2026-12-18"
+    },
+    {
+      "name": "Jolpica F1",
+      "covers": "F1 schedule, results, qualifying, driver and constructor standings",
+      "url": "https://api.jolpi.ca/ergast/f1/current/last/results.json",
+      "expect": [
+        "MRData.RaceTable.Races[].Results[].Driver.familyName"
+      ],
+      "docs": "https://github.com/jolpica/jolpica-f1",
+      "notes": "Keyless successor to Ergast, same URL scheme. Results land after sessions end, not live.",
+      "status": "works",
+      "checked": "2026-12-18"
+    },
+    {
+      "name": "OpenF1",
+      "covers": "F1 sessions, positions, laps, timing",
+      "url": "https://api.openf1.org/v1/sessions?year={year}",
+      "expect": [
+        "[].session_key"
+      ],
+      "docs": "https://openf1.org",
+      "notes": "Keyless for historical data. Check current terms for live-session access before relying on it during races.",
+      "status": "works",
+      "checked": "2026-12-18"
+    },
+    {
+      "name": "OpenLigaDB",
+      "covers": "Bundesliga 1 and 2, DFB-Pokal and other German competitions, live scores, tables",
+      "url": "https://api.openligadb.de/getmatchdata/bl1",
+      "expect": [
+        "[].matchID",
+        "[].team1.teamName"
+      ],
+      "docs": "https://api.openligadb.de/index.html",
+      "notes": "Community-run, keyless, updated live. Germany only.",
+      "status": "works",
+      "checked": "2026-12-18"
+    },
+    {
+      "name": "TheSportsDB",
+      "covers": "Schedules, results, teams, badges, tables for most leagues and sports",
+      "url": "https://www.thesportsdb.com/api/v1/json/123/eventsday.php?d={today}&s=Soccer",
+      "expect": [
+        "events[].idEvent",
+        "events[].strHomeTeam"
+      ],
+      "docs": "https://www.thesportsdb.com/documentation",
+      "notes": "`123` is the public free key. Teams carry `idESPN`, so follows map across. Live scores and lineups are paid (v2), so it covers fixtures/results/tables only.",
+      "status": "works",
+      "checked": "2026-12-18"
+    },
+    {
+      "name": "ESPN RSS",
+      "covers": "News headlines per sport",
+      "url": "https://www.espn.com/espn/rss/nba/news",
+      "format": "rss",
+      "docs": "https://www.espn.com/espn/news/story?page=rssinfo",
+      "notes": "Feeds per sport (nba, nfl, nhl, mlb, soccer). Fallback for the news endpoint; no team filtering.",
+      "status": "works",
+      "checked": "2026-12-18"
+    },
+    {
+      "name": "Sky Sports transfer news RSS",
+      "covers": "Football transfer news",
+      "url": "https://www.skysports.com/rss/12691",
+      "format": "rss",
+      "docs": "https://www.skysports.com/rss",
+      "notes": "Fallback for BBC gossip in the transfers feed.",
+      "status": "works",
+      "checked": "2026-12-18"
+    },
+    {
+      "name": "BBC Sport RSS (all sports)",
+      "covers": "General sports news",
+      "url": "https://feeds.bbci.co.uk/sport/rss.xml",
+      "format": "rss",
+      "docs": "https://www.bbc.co.uk/sport/0/16924927",
+      "notes": "Per-sport feeds follow the same pattern as the football one.",
+      "status": "works",
+      "checked": "2026-12-18"
+    },
+    {
+      "name": "football-data.org",
+      "covers": "Top 12 football competitions: fixtures, results, tables, squads",
+      "url": "https://api.football-data.org/v4/competitions/PL/matches",
+      "key": true,
+      "docs": "https://www.football-data.org/documentation/quickstart",
+      "notes": "Free tier needs a personal key and allows 10 requests/minute, so it only works as a bring-your-own-key option in settings.",
+      "status": "needs key"
+    },
+    {
+      "name": "Guardian Open Platform",
+      "covers": "Football news and transfer stories",
+      "url": "https://content.guardianapis.com/search?section=football&q=transfer",
+      "key": true,
+      "docs": "https://open-platform.theguardian.com",
+      "notes": "Free developer key; same limitation as above. The public RSS feeds refuse non-browser clients.",
+      "status": "needs key"
+    }
+  ],
+  "rejected": [
+    {
+      "name": "NBA CDN (cdn.nba.com)",
+      "reason": "Refuses non-browser clients (403 from the CDN)."
+    },
+    {
+      "name": "FotMob API",
+      "reason": "Behind a Cloudflare Turnstile challenge."
+    },
+    {
+      "name": "Sofascore API",
+      "reason": "Refuses non-browser clients (403)."
+    },
+    {
+      "name": "The Guardian RSS",
+      "reason": "Refuses non-browser clients (403); the keyed API works."
+    }
+  ]
+}

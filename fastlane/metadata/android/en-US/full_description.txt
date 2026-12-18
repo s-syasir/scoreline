@@ -1,0 +1,41 @@
+<p>Scoreline follows the sports, competitions and teams you pick and keeps you posted, without an account and without Google Play Services.</p>
+
+<p><b>Follow what you care about</b></p>
+<ul>
+<li>Pick sports, then competitions, then teams: football (Premier League, LaLiga, Bundesliga, Serie A, Ligue 1, Champions League, MLS and more), NBA, WNBA, NFL, MLB, NHL, college basketball and football, Formula 1 and UFC.</li>
+<li>Following a team covers all its competitions, cups included.</li>
+</ul>
+
+<p><b>Scores and match centre</b></p>
+<ul>
+<li>Live scores that refresh every 20 seconds while games are on.</li>
+<li>Football: key moments, stats, lineups on a pitch, tables.</li>
+<li>US sports: line scores, win probability, scoring plays, top performers, full box scores.</li>
+<li>F1 sessions with full classification, UFC fight cards.</li>
+</ul>
+
+<p><b>Squads and injuries</b></p>
+<ul>
+<li>Depth chart starters for NBA (on a court), MLB (on a diamond), NFL and NHL, with injury status, details and expected return.</li>
+<li>For football clubs, the usual starting XI built from recent lineups, with regulars missing from the last squad flagged.</li>
+</ul>
+
+<p><b>Alerts that work without push services</b></p>
+<ul>
+<li>Kick-off, goals and scores, red cards, half-time and final whistle for the teams and competitions you put a bell on.</li>
+<li>A pinned live-scores notification while your games are on.</li>
+<li>Mute a single match straight from its notification. Muted matches are listed on the Matches tab so you can unmute them.</li>
+<li>Daily briefings at times you choose with today's games, what's live and your teams' results.</li>
+</ul>
+
+<p><b>News</b></p>
+<ul>
+<li>Stories for what you follow, plus transfers, trades and signings.</li>
+</ul>
+
+<p><b>Backup</b></p>
+<ul>
+<li>Automatic backup of everything you follow and all alert settings to a folder you choose, and one-tap restore.</li>
+</ul>
+
+<p>Scores, stats and news come from ESPN's public web endpoints and transfer gossip from BBC Sport RSS. Scoreline is not affiliated with ESPN, the BBC or any league or team. These services are not free software and can change without notice.</p>

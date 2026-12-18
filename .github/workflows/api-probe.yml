@@ -1,0 +1,44 @@
+name: API probe
+
+on:
+  schedule:
+    - cron: "17 14 * * 1"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  issues: write
+
+jobs:
+  probe:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Probe data sources
+        id: probe
+        run: |
+          set -o pipefail
+          python3 scripts/api_probe.py | tee probe.txt
+      - name: Backup sources
+        if: always() && steps.probe.outcome != 'skipped'
+        continue-on-error: true
+        run: python3 scripts/api_probe.py --backups | tee backups.txt
+      - name: Job summary
+        if: always()
+        run: |
+          { echo '### Primary sources'; echo '```'; cat probe.txt 2>/dev/null; echo '```';
+            echo '### Backups'; echo '```'; cat backups.txt 2>/dev/null; echo '```'; } >> "$GITHUB_STEP_SUMMARY"
+      - name: Open an issue on failure
+        if: failure() && steps.probe.outcome == 'failure'
+        env:
+          GH_TOKEN: ${{ github.token }}
+          RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
+        run: |
+          title="API probe failing"
+          body=$(printf 'The weekly data source check failed: %s\n\n```\n%s\n```\n' "$RUN_URL" "$(grep -E '^FAIL' probe.txt)")
+          n=$(gh issue list --state open --search "\"$title\" in:title" --json number --jq '.[0].number')
+          if [ -n "$n" ]; then gh issue comment "$n" --body "$body"; else gh issue create --title "$title" --body "$body"; fi
