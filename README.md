@@ -17,7 +17,7 @@ More screenshots are in [`fastlane/metadata/android/en-US/images/phoneScreenshot
 - **Team pages**: fixtures, results, squad, news, table.
   - Squad shows depth chart starters (NBA on a court, MLB on a diamond, NFL units, NHL lines) with injury status, details and expected return.
   - Football clubs get the usual starting XI computed from their last six lineups. ESPN publishes no football injury data, so regulars missing from the latest matchday squad are flagged instead.
-- **News**: stories for what you follow, plus a transfers and trades feed.
+- **News**: stories for what you follow, plus a transfers and trades feed. ESPN stories open in a built-in reader with photos and links between stories, no ads or cookie banners.
 - **Alerts**: kick-off, goals and scores, red cards, half-time and periods, full time, and a pinned live-scores notification. Every alert has a Mute button for that match; muted matches are listed on the Matches tab to unmute.
 - **Daily briefings**: one notification at times you choose listing today's games for everything you follow.
 - **Backup**: automatic backup of your follows and settings to a folder you choose, with restore.
@@ -79,6 +79,7 @@ What each part of the app reads:
 | Squad | `teams/{id}/roster`, `teams/{id}/depthcharts`, `injuries?team={id}` |
 | Tables | `apis/v2/sports/{sport}/{league}/standings` |
 | News | `news`, and `transactions` for trades and signings |
+| Article reader | `content.core.api.espn.com/v1/sports/news/{id}` (full story text) |
 
 Team logos and player headshots come from ESPN's image CDN (`a.espncdn.com`) and are cached on disk. Transfer gossip and extra football news come from BBC Sport's RSS feeds.
 

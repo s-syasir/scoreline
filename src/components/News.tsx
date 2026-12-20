@@ -3,6 +3,7 @@ import { StyleSheet, View } from 'react-native';
 import { Image } from 'expo-image';
 import { LinearGradient } from 'expo-linear-gradient';
 import * as WebBrowser from 'expo-web-browser';
+import { router } from 'expo-router';
 import MaterialCommunityIcons from '@expo/vector-icons/MaterialCommunityIcons';
 import type { NewsItem } from '../api/espn';
 import { C, R } from '../theme';
@@ -17,6 +18,11 @@ export function openArticle(url: string) {
     enableBarCollapsing: true,
     showTitle: true,
   });
+}
+
+export function openNews(n: NewsItem) {
+  if (n.articleId) router.push({ pathname: '/article/[id]', params: { id: n.articleId, url: n.url } });
+  else openArticle(n.url);
 }
 
 function Meta({ n, light }: { n: NewsItem; light?: boolean }) {
@@ -41,7 +47,7 @@ function Meta({ n, light }: { n: NewsItem; light?: boolean }) {
 
 export function HeroNews({ n }: { n: NewsItem }) {
   return (
-    <Tap scaleTo={0.98} onPress={() => openArticle(n.url)} style={styles.hero}>
+    <Tap scaleTo={0.98} onPress={() => openNews(n)} style={styles.hero}>
       {n.image && <Image source={{ uri: n.image }} style={StyleSheet.absoluteFill} contentFit="cover" transition={250} />}
       <LinearGradient colors={['transparent', 'rgba(7,8,11,0.55)', 'rgba(7,8,11,0.96)']} locations={[0.2, 0.55, 1]} style={StyleSheet.absoluteFill} />
       <View style={{ position: 'absolute', left: 18, right: 18, bottom: 18 }}>
@@ -63,7 +69,7 @@ export function NewsRow({ n, index = 0 }: { n: NewsItem; index?: number }) {
   if (n.kind === 'transaction') {
     return (
       <Rise delay={Math.min(index, 8) * 30}>
-        <Tap scaleTo={0.985} onPress={() => openArticle(n.url)} style={styles.tx}>
+        <Tap scaleTo={0.985} onPress={() => openNews(n)} style={styles.tx}>
           <View style={styles.txLogo}>
             <Logo uri={n.teamLogo} size={28} label={n.byline} />
           </View>
@@ -81,7 +87,7 @@ export function NewsRow({ n, index = 0 }: { n: NewsItem; index?: number }) {
   }
   return (
     <Rise delay={Math.min(index, 8) * 30}>
-      <Tap scaleTo={0.985} onPress={() => openArticle(n.url)} style={styles.row}>
+      <Tap scaleTo={0.985} onPress={() => openNews(n)} style={styles.row}>
         <View style={{ flex: 1 }}>
           <Meta n={n} />
           <T w="bold" size={15} numberOfLines={3} style={{ marginTop: 6, lineHeight: 20 }}>

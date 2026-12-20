@@ -429,6 +429,7 @@ export interface NewsItem {
   kind: 'story' | 'transaction' | 'gossip';
   teamLogo?: string;
   league?: string;
+  articleId?: string;
 }
 
 export async function getNews(sport: string, league: string, teamId?: string): Promise<NewsItem[]> {
@@ -449,6 +450,7 @@ export async function getNews(sport: string, league: string, teamId?: string): P
       teamIds: (a.categories ?? []).filter((c: any) => c.type === 'team').map((c: any) => String(c.teamId ?? c.team?.id)),
       kind: 'story' as const,
       league: `${sport}/${league}`,
+      articleId: /\/sports\/news\/(\d+)/.exec(a.links?.api?.self?.href ?? '')?.[1],
     }));
 }
 

@@ -169,8 +169,13 @@ def team_league(sport, league, team):
 
     check(f"{tag} standings", f"{V2}/{sport}/{league}/standings",
           ["children[].standings.entries[].team.id", "children[].standings.entries[].stats[].name"])
-    check(f"{tag} news", f"{SITE}/{sport}/{league}/news?limit=40",
-          ["articles[].headline", "articles[].links.web.href", "articles[].published"], ["articles[].images[].url"])
+    news = check(f"{tag} news", f"{SITE}/{sport}/{league}/news?limit=40",
+                 ["articles[].headline", "articles[].links.web.href", "articles[].published"], ["articles[].images[].url"])
+    story = next((u for u in values(news or {}, "articles[].links.api.self.href") if "/sports/news/" in u), None)
+    if story:
+        check(f"{tag} article", story, ["headlines[0].headline", "headlines[0].story"])
+    else:
+        record("FAIL", f"{tag} article", "no links.api.self.href to a story in the news feed")
 
     roster = check(f"{tag} roster", f"{SITE}/{sport}/{league}/teams/{team}/roster", ["athletes"])
     if roster:

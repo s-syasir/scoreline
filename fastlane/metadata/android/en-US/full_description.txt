@@ -31,6 +31,7 @@
 <p><b>News</b></p>
 <ul>
 <li>Stories for what you follow, plus transfers, trades and signings.</li>
+<li>Read ESPN stories right in the app, with photos and no ads.</li>
 </ul>
 
 <p><b>Backup</b></p>
