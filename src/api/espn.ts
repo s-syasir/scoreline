@@ -430,6 +430,8 @@ export interface NewsItem {
   teamLogo?: string;
   league?: string;
   articleId?: string;
+  // ESPN 'Media' items are videos with no article text; they open on the website.
+  video?: boolean;
 }
 
 export async function getNews(sport: string, league: string, teamId?: string): Promise<NewsItem[]> {
@@ -451,6 +453,7 @@ export async function getNews(sport: string, league: string, teamId?: string): P
       kind: 'story' as const,
       league: `${sport}/${league}`,
       articleId: /\/sports\/news\/(\d+)/.exec(a.links?.api?.self?.href ?? '')?.[1],
+      video: a.type === 'Media',
     }));
 }
 

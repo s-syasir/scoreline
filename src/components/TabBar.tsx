@@ -11,8 +11,7 @@ import { T, Tap } from './ui';
 const ICONS: Record<string, [string, string]> = {
   index: ['scoreboard', 'scoreboard-outline'],
   news: ['newspaper-variant', 'newspaper-variant-outline'],
-  following: ['star-four-points', 'star-four-points-outline'],
-  settings: ['bell-ring', 'bell-outline'],
+  settings: ['cog', 'cog-outline'],
 };
 
 export const TAB_BAR_SPACE = 96;

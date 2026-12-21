@@ -7,6 +7,7 @@ import { C, F } from '../theme';
 import { LiveDot, Logo, T, Tap } from './ui';
 import { statusLabel } from '../lib/format';
 import { useFollow, teamKey } from '../store/follow';
+import { useIsMuted, useMuted } from '../store/muted';
 
 export function openMatch(m: Match) {
   router.push({ pathname: '/match/[sport]/[league]/[id]', params: { sport: m.sport, league: m.league, id: m.id, d: m.date } });
@@ -85,8 +86,9 @@ export const MatchRow = memo(function MatchRow({ m, last }: { m: Match; last?: b
   const fa = !!teams[teamKey(m.sport, m.away.id)];
   const homeDim = post && m.away.winner === true;
   const awayDim = post && m.home.winner === true;
+  const muted = useIsMuted(m.sport, m.id);
   return (
-    <Tap onPress={() => openMatch(m)} scaleTo={0.985} style={[styles.row, !last && styles.divider]}>
+    <Tap onPress={() => openMatch(m)} onLongPress={() => useMuted.getState().toggle(m)} delayLongPress={350} scaleTo={0.985} style={[styles.row, !last && styles.divider]}>
       {live && <View style={styles.liveBar} />}
       <View style={styles.status}>
         {live ? (
@@ -101,6 +103,7 @@ export const MatchRow = memo(function MatchRow({ m, last }: { m: Match; last?: b
             {label}
           </T>
         )}
+        {muted && <MaterialCommunityIcons name="bell-off" size={12} color={C.textMute} style={{ marginTop: 4 }} />}
       </View>
       {m.kind === 'team' ? (
         <View style={{ flex: 1, gap: 9 }}>

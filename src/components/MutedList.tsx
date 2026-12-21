@@ -1,9 +1,8 @@
-import React, { useCallback, useEffect, useState } from 'react';
+import React, { useCallback, useEffect } from 'react';
 import { AppState, StyleSheet, View } from 'react-native';
 import { router, useFocusEffect } from 'expo-router';
 import MaterialCommunityIcons from '@expo/vector-icons/MaterialCommunityIcons';
-import type { MutedEvent } from '../../modules/live-tracker';
-import { LiveTracker } from '../lib/tracker';
+import { useMuted } from '../store/muted';
 import { C, R } from '../theme';
 import { Card, SectionTitle, T, Tap } from './ui';
 import { dayLabel, kickoff } from '../lib/format';
@@ -15,10 +14,9 @@ function when(ms: number) {
 }
 
 export function MutedList() {
-  const [items, setItems] = useState<MutedEvent[]>([]);
-
+  const items = useMuted((s) => s.items);
   const load = useCallback(() => {
-    LiveTracker?.getMuted().then(setItems).catch(() => {});
+    useMuted.getState().load();
   }, []);
 
   useFocusEffect(load);
@@ -28,11 +26,7 @@ export function MutedList() {
     return () => sub.remove();
   }, [load]);
 
-  const unmute = async (key: string) => {
-    setItems((xs) => xs.filter((x) => x.key !== key));
-    await LiveTracker?.unmute(key).catch(() => {});
-    LiveTracker?.syncNow().catch(() => {});
-  };
+  const unmute = useMuted((s) => s.unmute);
 
   if (!items.length) return null;
   return (

@@ -2,26 +2,80 @@ import React, { useCallback, useState } from 'react';
 import { Alert, Modal, Pressable, ScrollView, StyleSheet, Switch, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import MaterialCommunityIcons from '@expo/vector-icons/MaterialCommunityIcons';
-import { useFocusEffect } from 'expo-router';
+import { router, useFocusEffect } from 'expo-router';
 import * as WebBrowser from 'expo-web-browser';
 import { LinearGradient } from 'expo-linear-gradient';
 import { C, R } from '../../theme';
-import { Card, LiveDot, SectionTitle, T, Tap } from '../../components/ui';
+import { Card, LiveDot, Logo, SectionTitle, T, Tap } from '../../components/ui';
 import { TAB_BAR_SPACE } from '../../components/TabBar';
 import { Briefing, NotifPrefs, useFollow } from '../../store/follow';
+import { getLeague } from '../../data/catalog';
 import { ensureNotificationPermission, LiveTracker, trackerConfig } from '../../lib/tracker';
 import type { TrackerStatus } from '../../../modules/live-tracker';
 import { ago } from '../../lib/format';
 import { applyBackup, backupDir, backupNow, lastBackup, pickBackupDir, prettyDir, readBackup } from '../../lib/backup';
 
 const ROWS: { key: keyof NotifPrefs; icon: string; title: string; body: string }[] = [
-  { key: 'kickoff', icon: 'whistle', title: 'Kick-off', body: 'When a followed game starts' },
+  { key: 'kickoff', icon: 'whistle', title: 'Kick-off', body: 'When one of your teams starts a game' },
   { key: 'goals', icon: 'soccer', title: 'Goals & scores', body: 'Goals, touchdowns, runs. Not every basket.' },
   { key: 'redCards', icon: 'cards', title: 'Red cards', body: 'Sendings-off in football' },
   { key: 'halftime', icon: 'timer-sand-complete', title: 'Half-time & periods', body: 'Half-time score, end of each NBA quarter' },
   { key: 'final', icon: 'flag-checkered', title: 'Full time', body: 'Final score' },
-  { key: 'ongoing', icon: 'pin-outline', title: 'Live scores notification', body: 'Pinned, silent, updates every 30s while games are on' },
+  { key: 'ongoing', icon: 'pin-outline', title: 'Live scores notification', body: 'Pinned, silent, updates every 30s while your teams play' },
+  { key: 'highlights', icon: 'play-box-multiple-outline', title: 'Highlights', body: "When YouTube highlights are up for your teams' games, bell or not, and UFC events" },
 ];
+
+type Picker = { id: string; label: string; h: number; m: number };
+
+const hm = (min: number) => ({ h: Math.floor(min / 60), m: min % 60 });
+
+function FollowingCard() {
+  const teams = useFollow((s) => s.teams);
+  const leagues = useFollow((s) => s.leagues);
+  const ls = Object.entries(leagues)
+    .map(([k, v]) => ({ def: getLeague(...(k.split('/') as [string, string])), notify: v.notify }))
+    .filter((x) => x.def);
+  const ts = Object.values(teams).sort((a, b) => a.name.localeCompare(b.name));
+  const chip = (key: string, logo: string | undefined, label: string, bell: boolean, tile = false) => (
+    <View key={key} style={styles.chip}>
+      {tile ? (
+        <View style={styles.tile}>
+          <Logo uri={logo} size={15} label={label} />
+        </View>
+      ) : (
+        <Logo uri={logo} size={18} label={label} />
+      )}
+      <T w="semibold" size={12.5} numberOfLines={1}>
+        {label}
+      </T>
+      {bell && <MaterialCommunityIcons name="bell-ring" size={12} color={C.violet} />}
+    </View>
+  );
+  return (
+    <Tap scaleTo={0.985} onPress={() => router.push('/following')} style={styles.follow}>
+      <View style={{ flexDirection: 'row', alignItems: 'center', marginBottom: ls.length + ts.length ? 12 : 0 }}>
+        <View style={{ flex: 1 }}>
+          <T w="bold" size={16}>
+            Following
+          </T>
+          <T size={12} color={C.textMute} style={{ marginTop: 2 }}>
+            {ls.length + ts.length ? `${ls.length} competition${ls.length === 1 ? '' : 's'} · ${ts.length} team${ts.length === 1 ? '' : 's'}` : 'Pick your sports, competitions and teams'}
+          </T>
+        </View>
+        <View style={styles.edit}>
+          <MaterialCommunityIcons name="pencil-outline" size={15} color={C.accentInk} />
+          <T w="bold" size={12.5} color={C.accentInk}>
+            Edit
+          </T>
+        </View>
+      </View>
+      <View style={styles.chips}>
+        {ls.map((x) => chip(`${x.def!.sport}/${x.def!.slug}`, x.def!.logo, x.def!.short, x.notify, true))}
+        {ts.map((t) => chip(`${t.sport}/${t.id}`, t.logo, t.short || t.name, t.notify))}
+      </View>
+    </Tap>
+  );
+}
 
 function Toggle({ value, onChange }: { value: boolean; onChange: (v: boolean) => void }) {
   return (
@@ -67,7 +121,7 @@ function clock(h: number, m: number) {
   return d.toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' });
 }
 
-function TimeSheet({ b, onClose, onPick }: { b: Briefing | null; onClose: () => void; onPick: (h: number, m: number) => void }) {
+function TimeSheet({ b, onClose, onPick }: { b: Picker | null; onClose: () => void; onPick: (h: number, m: number) => void }) {
   const [pm, setPm] = useState(false);
   const [h12, setH12] = useState(8);
   const [m, setM] = useState(0);
@@ -277,7 +331,9 @@ export default function Settings() {
   const [status, setStatus] = useState<TrackerStatus | null>(null);
   const briefings = useFollow((s) => s.briefings);
   const setBriefing = useFollow((s) => s.setBriefing);
-  const [editing, setEditing] = useState<Briefing | null>(null);
+  const [editing, setEditing] = useState<Picker | null>(null);
+  const quiet = useFollow((s) => s.quiet);
+  const setQuiet = useFollow((s) => s.setQuiet);
 
   const refresh = useCallback(() => {
     LiveTracker?.getStatus().then(setStatus).catch(() => setStatus(null));
@@ -298,11 +354,15 @@ export default function Settings() {
     <ScrollView style={{ flex: 1, backgroundColor: C.bg }} contentContainerStyle={{ paddingTop: insets.top + 10, paddingBottom: TAB_BAR_SPACE + insets.bottom, paddingHorizontal: 16 }}>
       <View style={{ paddingHorizontal: 4 }}>
         <T w="black" size={30} style={{ letterSpacing: -0.8 }}>
-          Alerts
+          Settings
         </T>
         <T size={13} color={C.textMute} style={{ marginTop: 2 }}>
           Runs on your phone. No Google services, no account.
         </T>
+      </View>
+
+      <View style={{ marginTop: 18 }}>
+        <FollowingCard />
       </View>
 
       <View style={styles.hero}>
@@ -317,7 +377,7 @@ export default function Settings() {
             </T>
             <T size={12.5} color={C.textDim} style={{ marginTop: 2 }}>
               {tracking
-                ? `${alertTeams} team${alertTeams === 1 ? '' : 's'} · ${alertLeagues} full competition${alertLeagues === 1 ? '' : 's'} · ${watched.leagues.length} feeds`
+                ? `${alertTeams} team${alertTeams === 1 ? '' : 's'} · ${alertLeagues} competition${alertLeagues === 1 ? '' : 's'} for results · ${watched.leagues.length} feeds`
                 : 'Turn on to get match alerts'}
             </T>
           </View>
@@ -336,8 +396,8 @@ export default function Settings() {
         ) : null}
       </View>
 
-      <SectionTitle>Notify me about</SectionTitle>
-      <Card style={{ marginBottom: 20 }}>
+      <SectionTitle>Your teams' games</SectionTitle>
+      <Card style={{ marginBottom: 10 }}>
         {ROWS.map((r, i) => (
           <View key={r.key} style={[styles.row, i < ROWS.length - 1 && styles.div]}>
             <View style={styles.rowIcon}>
@@ -351,10 +411,48 @@ export default function Settings() {
                 {r.body}
               </T>
             </View>
-            <Toggle value={notif[r.key]} onChange={(v) => setNotif({ [r.key]: v })} />
+            <Toggle value={notif[r.key] !== false} onChange={(v) => setNotif({ [r.key]: v })} />
           </View>
         ))}
       </Card>
+      <T size={12} color={C.textMute} style={{ marginHorizontal: 6, marginBottom: 20, lineHeight: 17 }}>
+        Play-by-play is for teams with the bell on. Competitions with the bell on send one results notification per day instead, updated as each game finishes. UFC and F1 send each event's results.
+      </T>
+
+      <SectionTitle>Quiet hours</SectionTitle>
+      <Card style={{ marginBottom: 10 }}>
+        <View style={styles.row}>
+          <View style={styles.rowIcon}>
+            <MaterialCommunityIcons name="weather-night" size={18} color={quiet.on ? C.accent : C.textMute} />
+          </View>
+          <View style={{ flex: 1 }}>
+            <T w="semibold" size={14}>
+              Silent overnight
+            </T>
+            <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6, marginTop: 3 }}>
+              <Tap onPress={() => setEditing({ id: 'quiet-start', label: 'Quiet hours start', ...hm(quiet.start) })} style={styles.timeChip}>
+                <T num size={13} color={quiet.on ? C.text : C.textMute}>
+                  {clock(hm(quiet.start).h, hm(quiet.start).m)}
+                </T>
+                <MaterialCommunityIcons name="chevron-down" size={14} color={C.textMute} />
+              </Tap>
+              <T size={13} color={C.textMute}>
+                to
+              </T>
+              <Tap onPress={() => setEditing({ id: 'quiet-end', label: 'Quiet hours end', ...hm(quiet.end) })} style={styles.timeChip}>
+                <T num size={13} color={quiet.on ? C.text : C.textMute}>
+                  {clock(hm(quiet.end).h, hm(quiet.end).m)}
+                </T>
+                <MaterialCommunityIcons name="chevron-down" size={14} color={C.textMute} />
+              </Tap>
+            </View>
+          </View>
+          <Toggle value={quiet.on} onChange={(v) => setQuiet({ on: v })} />
+        </View>
+      </Card>
+      <T size={12} color={C.textMute} style={{ marginHorizontal: 6, marginBottom: 20, lineHeight: 17 }}>
+        Alerts in this window arrive without sound or vibration and wait in your notification shade.
+      </T>
 
       <SectionTitle
         right={
@@ -369,7 +467,7 @@ export default function Settings() {
       </SectionTitle>
       <Card style={{ marginBottom: 10 }}>
         {briefings.map((b, i) => (
-          <BriefingRow key={b.id} b={b} last={i === briefings.length - 1} onTime={() => setEditing(b)} />
+          <BriefingRow key={b.id} b={b} last={i === briefings.length - 1} onTime={() => setEditing({ id: b.id, label: b.label, h: b.h, m: b.m })} />
         ))}
       </Card>
       <T size={12} color={C.textMute} style={{ marginHorizontal: 6, marginBottom: 10, lineHeight: 17 }}>
@@ -381,7 +479,16 @@ export default function Settings() {
           Preview today's briefing
         </T>
       </Tap>
-      <TimeSheet b={editing} onClose={() => setEditing(null)} onPick={(h, m) => editing && setBriefing(editing.id, { h, m })} />
+      <TimeSheet
+        b={editing}
+        onClose={() => setEditing(null)}
+        onPick={(h, m) => {
+          if (!editing) return;
+          if (editing.id === 'quiet-start') setQuiet({ start: h * 60 + m });
+          else if (editing.id === 'quiet-end') setQuiet({ end: h * 60 + m });
+          else setBriefing(editing.id, { h, m });
+        }}
+      />
 
       <SectionTitle>Reliability</SectionTitle>
       <Card style={{ marginBottom: 20 }}>
@@ -423,11 +530,11 @@ export default function Settings() {
       <SectionTitle>About</SectionTitle>
       <Card style={{ padding: 16, gap: 8 }}>
         <T size={13} color={C.textDim} style={{ lineHeight: 19 }}>
-          Scores, stats, tables and news come from ESPN's public JSON endpoints, transfer gossip from BBC Sport RSS. Both are free and need no key. Nothing you follow leaves this phone.
+          Scores, stats, tables and news come from ESPN's public JSON endpoints, transfer gossip from BBC Sport RSS, and highlights from the leagues' public YouTube feeds. All are free and need no key. Nothing you follow leaves this phone.
         </T>
         <Tap onPress={() => WebBrowser.openBrowserAsync('https://www.espn.com')}>
           <T w="semibold" size={12.5} color={C.accent}>
-            Data: ESPN · BBC Sport
+            Data: ESPN · BBC Sport · YouTube
           </T>
         </Tap>
       </Card>
@@ -436,7 +543,13 @@ export default function Settings() {
 }
 
 const styles = StyleSheet.create({
-  hero: { borderRadius: R.xl, overflow: 'hidden', padding: 18, marginTop: 18, marginBottom: 20, borderWidth: 1, borderColor: C.lineHi, backgroundColor: C.card },
+  follow: { borderRadius: R.xl, padding: 16, borderWidth: 1, borderColor: C.lineHi, backgroundColor: C.card },
+  edit: { flexDirection: 'row', alignItems: 'center', gap: 4, backgroundColor: C.accent, borderRadius: R.pill, paddingHorizontal: 12, height: 30 },
+  // Many competition logos are dark and vanish on the card colour.
+  tile: { width: 22, height: 22, borderRadius: 11, backgroundColor: 'rgba(255,255,255,0.94)', alignItems: 'center', justifyContent: 'center' },
+  chips: { flexDirection: 'row', flexWrap: 'wrap', gap: 6 },
+  chip: { flexDirection: 'row', alignItems: 'center', gap: 6, maxWidth: '48%', backgroundColor: C.cardHi, borderRadius: R.pill, paddingLeft: 5, paddingRight: 10, height: 30 },
+  hero: { borderRadius: R.xl, overflow: 'hidden', padding: 18, marginTop: 14, marginBottom: 20, borderWidth: 1, borderColor: C.lineHi, backgroundColor: C.card },
   heroIcon: { width: 46, height: 46, borderRadius: 15, backgroundColor: 'rgba(0,0,0,0.3)', alignItems: 'center', justifyContent: 'center' },
   row: { flexDirection: 'row', alignItems: 'center', gap: 12, paddingVertical: 12, paddingHorizontal: 14 },
   rowIcon: { width: 36, height: 36, borderRadius: 11, backgroundColor: C.cardHi, alignItems: 'center', justifyContent: 'center' },

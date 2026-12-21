@@ -26,8 +26,8 @@ export async function pickBackupDir(): Promise<string | null> {
 }
 
 function snapshot() {
-  const { leagues, teams, notif, tracking, briefings } = useFollow.getState();
-  return { app: 'scoreline', version: 1, exportedAt: new Date().toISOString(), data: { leagues, teams, notif, tracking, briefings } };
+  const { leagues, teams, notif, quiet, tracking, briefings } = useFollow.getState();
+  return { app: 'scoreline', version: 1, exportedAt: new Date().toISOString(), data: { leagues, teams, notif, quiet, tracking, briefings } };
 }
 
 async function findFile(dir: string) {
@@ -64,6 +64,7 @@ export function applyBackup(b: BackupFile) {
     notif: { ...cur.notif, ...d.notif },
     tracking: d.tracking ?? cur.tracking,
     briefings: d.briefings ?? cur.briefings,
+    quiet: d.quiet ?? cur.quiet,
     onboarded: true,
   });
 }

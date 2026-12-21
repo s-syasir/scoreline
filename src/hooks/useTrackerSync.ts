@@ -12,7 +12,7 @@ export function useTrackerSync() {
     };
     push();
     const unsub = useFollow.subscribe((s, p) => {
-      if (s.leagues !== p.leagues || s.teams !== p.teams || s.notif !== p.notif || s.tracking !== p.tracking || s.briefings !== p.briefings) push();
+      if (s.leagues !== p.leagues || s.teams !== p.teams || s.notif !== p.notif || s.quiet !== p.quiet || s.tracking !== p.tracking || s.briefings !== p.briefings) push();
     });
     const sub = AppState.addEventListener('change', (st) => {
       if (st === 'active') LiveTracker?.syncNow();

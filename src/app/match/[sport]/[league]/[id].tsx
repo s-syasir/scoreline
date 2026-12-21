@@ -11,6 +11,8 @@ import { getLeague } from '../../../../data/catalog';
 import { C, F, R, visibleColor, withAlpha } from '../../../../theme';
 import { Card, LiveDot, Logo, Rise, Segmented, SectionTitle, Skeleton, T, Tap } from '../../../../components/ui';
 import { hasHighlights, HighlightsTab } from '../../../../components/Highlights';
+import { LiveTracker } from '../../../../lib/tracker';
+import { useIsMuted, useMuted } from '../../../../store/muted';
 import { BoxScore, FormGuide, InfoCard, Leaders, LineScore, NoData, ScoringPlays, StandingsTable, StatCompare, Timeline, WinProb } from '../../../../components/match/Sections';
 import { Lineups } from '../../../../components/match/Pitch';
 import { countdown, kickoff, longDate, statusLabel } from '../../../../lib/format';
@@ -225,6 +227,18 @@ function FightView({ ev }: { ev: any }) {
   );
 }
 
+function MuteButton({ m }: { m: Match }) {
+  const muted = useIsMuted(m.sport, m.id);
+  useEffect(() => {
+    useMuted.getState().load();
+  }, []);
+  return (
+    <Tap onPress={() => useMuted.getState().toggle(m)} style={[styles.roundBtn, muted && { backgroundColor: C.liveSoft }]} accessibilityLabel={muted ? 'Unmute this match' : 'Mute this match'}>
+      <MaterialCommunityIcons name={muted ? 'bell-off' : 'bell-off-outline'} size={20} color={muted ? C.live : C.text} />
+    </Tap>
+  );
+}
+
 export default function MatchScreen() {
   const { sport, league, id, d, tab: openTab } = useLocalSearchParams<{ sport: string; league: string; id: string; d?: string; tab?: string }>();
   const insets = useSafeAreaInsets();
@@ -412,7 +426,7 @@ export default function MatchScreen() {
             </T>
           )}
         </Animated.View>
-        <View style={{ width: 40 }} />
+        {m && LiveTracker ? <MuteButton m={m} /> : <View style={{ width: 40 }} />}
       </View>
 
       <Animated.ScrollView

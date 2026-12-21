@@ -16,8 +16,7 @@ export default function TabsLayout() {
       >
         <Tabs.Screen name="index" options={{ title: 'Matches' }} />
         <Tabs.Screen name="news" options={{ title: 'News' }} />
-        <Tabs.Screen name="following" options={{ title: 'Following' }} />
-        <Tabs.Screen name="settings" options={{ title: 'Alerts' }} />
+        <Tabs.Screen name="settings" options={{ title: 'Settings' }} />
       </Tabs>
       <LinearGradient
         pointerEvents="none"

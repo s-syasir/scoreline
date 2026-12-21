@@ -7,13 +7,16 @@ import { LiveDot, Logo, T, Tap } from './ui';
 import { openMatch } from './MatchRow';
 import { kickoff, shortDate, statusLabel } from '../lib/format';
 import { sameLocalDay } from '../api/espn';
+import { useIsMuted, useMuted } from '../store/muted';
+import MaterialCommunityIcons from '@expo/vector-icons/MaterialCommunityIcons';
 
 export function HeroMatch({ m, width }: { m: Match; width?: number }) {
   const hc = visibleColor(m.home.color);
   const ac = visibleColor(m.away.color);
   const live = m.state === 'in';
+  const muted = useIsMuted(m.sport, m.id);
   return (
-    <Tap onPress={() => openMatch(m)} style={[styles.card, width ? { width } : null]}>
+    <Tap onPress={() => openMatch(m)} onLongPress={() => useMuted.getState().toggle(m)} delayLongPress={350} style={[styles.card, width ? { width } : null]}>
       <LinearGradient
         colors={[withAlpha(hc, 0.55), withAlpha(hc, 0.08), withAlpha(ac, 0.08), withAlpha(ac, 0.55)]}
         locations={[0, 0.42, 0.58, 1]}
@@ -26,6 +29,7 @@ export function HeroMatch({ m, width }: { m: Match; width?: number }) {
         <T w="semibold" size={11} color="rgba(255,255,255,0.7)" numberOfLines={1} style={{ flex: 1 }}>
           {m.leagueName}
         </T>
+        {muted && <MaterialCommunityIcons name="bell-off" size={13} color="rgba(255,255,255,0.7)" style={{ marginRight: 6 }} />}
         {live ? (
           <View style={styles.livePill}>
             <LiveDot size={5} color="#fff" />

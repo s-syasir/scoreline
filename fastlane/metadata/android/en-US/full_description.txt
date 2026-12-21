@@ -22,15 +22,17 @@
 
 <p><b>Alerts that work without push services</b></p>
 <ul>
-<li>Kick-off, goals and scores, red cards, half-time and final whistle for the teams and competitions you put a bell on.</li>
-<li>A pinned live-scores notification while your games are on.</li>
-<li>Mute a single match straight from its notification. Muted matches are listed on the Matches tab so you can unmute them.</li>
+<li>Teams with the bell on: kick-off, goals and scores, red cards, half-time and final whistle, plus a pinned live-scores notification while they play.</li>
+<li>Competitions with the bell on: just the results, in one notification per day that fills in as each game ends. UFC and F1 send each event's results.</li>
+<li>Each alert type has its own notification category, so you can give each its own sound or silence it.</li>
+<li>Quiet hours keep overnight alerts silent until you wake up.</li>
+<li>Mute a single match from its notification, its match page, or a long-press in the list. Muted matches are listed on the Matches tab so you can unmute them.</li>
 <li>Daily briefings at times you choose with today's games, what's live and your teams' results.</li>
 </ul>
 
 <p><b>Highlights</b></p>
 <ul>
-<li>A notification when the official highlights of a game you follow are up on the league's YouTube channel (NBC Sports for the Premier League, CBS Sports Golazo for the Champions League, and the NBA, WNBA, NFL, NHL, MLB, MLS and UFC channels).</li>
+<li>A notification when the official highlights of your teams' games or UFC events are up on the league's YouTube channel (NBC Sports for the Premier League, CBS Sports Golazo for the Champions League, and the NBA, WNBA, NFL, NHL, MLB, MLS and UFC channels).</li>
 <li>A Highlights tab on the match page with the full highlights and football goal clips. Videos open as normal YouTube links in whichever app you choose.</li>
 </ul>
 

@@ -30,6 +30,7 @@ interface Native {
   testBriefing(): Promise<void>;
   getMuted(): Promise<MutedEvent[]>;
   unmute(key: string): Promise<void>;
+  mute(sport: string, league: string, id: string, label: string, date: number): Promise<void>;
   highlightLeagues(): string[];
   getHighlights(key: string): Promise<string>;
   findHighlights(game: string): Promise<string>;

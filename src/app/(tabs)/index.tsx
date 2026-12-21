@@ -1,7 +1,7 @@
-import React, { useMemo, useState } from 'react';
+import React, { useCallback, useMemo, useState } from 'react';
 import { FlatList, RefreshControl, ScrollView, StyleSheet, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
-import { router } from 'expo-router';
+import { router, useFocusEffect } from 'expo-router';
 import MaterialCommunityIcons from '@expo/vector-icons/MaterialCommunityIcons';
 import { C, R } from '../../theme';
 import { Button, Card, Chip, Empty, LiveDot, Logo, Rise, SectionTitle, Skeleton, T, Tap } from '../../components/ui';
@@ -14,6 +14,7 @@ import { LeagueGroup, useMatches } from '../../hooks/useMatches';
 import { useFollow, teamKey } from '../../store/follow';
 import { longDate } from '../../lib/format';
 import { LiveTracker } from '../../lib/tracker';
+import { useMuted } from '../../store/muted';
 
 type Filter = 'all' | 'live' | 'mine';
 
@@ -83,6 +84,7 @@ function LoadingCards() {
 }
 
 export default function Matches() {
+  useFocusEffect(useCallback(() => void useMuted.getState().load(), []));
   const insets = useSafeAreaInsets();
   const [day, setDay] = useState(() => {
     const d = new Date();

@@ -5,13 +5,12 @@ import MaterialCommunityIcons from '@expo/vector-icons/MaterialCommunityIcons';
 import Animated, { FadeIn, FadeOut, LinearTransition, useAnimatedStyle, withSpring } from 'react-native-reanimated';
 import { router } from 'expo-router';
 import * as Haptics from 'expo-haptics';
-import { C, F, R, withAlpha } from '../../theme';
-import { LEAGUES, leagueKey, leaguesOf, LeagueDef, SPORTS, SportDef } from '../../data/catalog';
-import { useFollow } from '../../store/follow';
-import { Logo, SectionTitle, T, Tap } from '../../components/ui';
-import { TeamGrid } from '../../components/TeamGrid';
-import { TAB_BAR_SPACE } from '../../components/TabBar';
-import { ensureNotificationPermission } from '../../lib/tracker';
+import { C, F, R, withAlpha } from '../theme';
+import { LEAGUES, leagueKey, leaguesOf, LeagueDef, SPORTS, SportDef } from '../data/catalog';
+import { useFollow } from '../store/follow';
+import { Logo, SectionTitle, T, Tap } from '../components/ui';
+import { TeamGrid } from '../components/TeamGrid';
+import { ensureNotificationPermission } from '../lib/tracker';
 
 type Tri = 'none' | 'some' | 'all';
 
@@ -170,9 +169,12 @@ export default function Following() {
   return (
     <ScrollView
       style={{ flex: 1, backgroundColor: C.bg }}
-      contentContainerStyle={{ paddingTop: insets.top + 10, paddingBottom: TAB_BAR_SPACE + insets.bottom, paddingHorizontal: 16 }}
+      contentContainerStyle={{ paddingTop: insets.top + 10, paddingBottom: insets.bottom + 40, paddingHorizontal: 16 }}
       keyboardShouldPersistTaps="handled"
     >
+      <Tap haptic onPress={() => (router.canGoBack() ? router.back() : router.replace('/settings'))} style={styles.back}>
+        <MaterialCommunityIcons name="arrow-left" size={22} color={C.text} />
+      </Tap>
       <View style={{ paddingHorizontal: 4 }}>
         <T w="black" size={30} style={{ letterSpacing: -0.8 }}>
           Following
@@ -249,6 +251,7 @@ export default function Following() {
 }
 
 const styles = StyleSheet.create({
+  back: { width: 40, height: 40, borderRadius: 20, backgroundColor: C.card, alignItems: 'center', justifyContent: 'center', marginBottom: 12 },
   search: {
     flexDirection: 'row',
     alignItems: 'center',

@@ -33,6 +33,14 @@ function Meta({ n, light }: { n: NewsItem; light?: boolean }) {
           {n.kind === 'transaction' ? 'TRANSACTION' : n.source.toUpperCase()}
         </T>
       </View>
+      {n.video && (
+        <View style={[styles.src, { flexDirection: 'row', alignItems: 'center', gap: 3, backgroundColor: C.liveSoft }]}>
+          <MaterialCommunityIcons name="play" size={11} color={C.live} />
+          <T w="bold" size={10} color={C.live}>
+            VIDEO
+          </T>
+        </View>
+      )}
       <T size={11.5} color={light ? 'rgba(255,255,255,0.75)' : C.textMute}>
         {ago(n.published)}
       </T>
@@ -100,7 +108,14 @@ export function NewsRow({ n, index = 0 }: { n: NewsItem; index?: number }) {
           )}
         </View>
         {n.image ? (
-          <Image source={{ uri: n.image }} style={styles.thumb} contentFit="cover" transition={200} />
+          <View>
+            <Image source={{ uri: n.image }} style={styles.thumb} contentFit="cover" transition={200} />
+            {n.video && (
+              <View style={styles.play}>
+                <MaterialCommunityIcons name="play" size={18} color="#fff" />
+              </View>
+            )}
+          </View>
         ) : n.kind === 'gossip' ? (
           <View style={[styles.thumb, { alignItems: 'center', justifyContent: 'center', backgroundColor: C.violetSoft }]}>
             <MaterialCommunityIcons name="swap-horizontal-bold" size={28} color={C.violet} />
@@ -112,8 +127,11 @@ export function NewsRow({ n, index = 0 }: { n: NewsItem; index?: number }) {
 }
 
 export function NewsList({ items, hero = true }: { items: NewsItem[]; hero?: boolean }) {
-  const [first, ...rest] = items;
-  const showHero = hero && first?.image;
+  // The big card should open in the reader, so it takes the newest story with a photo, never a video.
+  const hi = hero ? items.findIndex((n) => n.image && !n.video && n.kind === 'story') : -1;
+  const first = hi >= 0 ? items[hi] : undefined;
+  const rest = hi >= 0 ? items.filter((_, i) => i !== hi) : items;
+  const showHero = !!first;
   return (
     <View style={{ gap: 10 }}>
       {showHero && <HeroNews n={first} />}
@@ -129,6 +147,7 @@ export function NewsList({ items, hero = true }: { items: NewsItem[]; hero?: boo
 }
 
 const styles = StyleSheet.create({
+  play: { position: 'absolute', top: '50%', left: '50%', marginLeft: -16, marginTop: -16, width: 32, height: 32, borderRadius: 16, backgroundColor: 'rgba(0,0,0,0.55)', alignItems: 'center', justifyContent: 'center' },
   hero: { height: 300, borderRadius: R.xl, overflow: 'hidden', backgroundColor: C.card, borderWidth: 1, borderColor: C.line },
   row: { flexDirection: 'row', gap: 14, padding: 14, alignItems: 'center' },
   thumb: { width: 96, height: 72, borderRadius: 14, backgroundColor: C.cardHi },

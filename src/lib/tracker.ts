@@ -17,7 +17,7 @@ export async function ensureNotificationPermission(explicit = false) {
 }
 
 export function trackerConfig() {
-  const { leagues, teams, notif, tracking, briefings } = useFollow.getState();
+  const { leagues, teams, notif, quiet, tracking, briefings } = useFollow.getState();
   const notifyTeams = Object.values(teams).filter((t) => t.notify);
   const notifyLeagues = Object.entries(leagues).filter(([, v]) => v.notify).map(([k]) => k);
   // Only poll leagues that can actually produce an alert.
@@ -28,6 +28,7 @@ export function trackerConfig() {
   return {
     enabled: tracking,
     prefs: notif,
+    quiet,
     leagues: plan.map((p) => ({
       sport: p.sport,
       league: p.league,
@@ -35,11 +36,11 @@ export function trackerConfig() {
       all: !p.teamsOnly && !!leagues[leagueKey(p.sport, p.league)]?.notify,
     })),
     teams: Object.values(teams).map((t) => ({ sport: t.sport, id: t.id, notify: t.notify })),
-    // Highlights cover bell-on leagues and every followed team, bell or not.
-    highlights: buildFetchPlan(Object.fromEntries(notifyLeagues.map((k) => [k, leagues[k]])), teams).map((p) => ({
+    // Highlights cover every followed team, bell or not, plus fight cards with the bell on (they have no teams).
+    highlights: buildFetchPlan(Object.fromEntries(notifyLeagues.filter((k) => k.startsWith('mma/')).map((k) => [k, leagues[k]])), teams).map((p) => ({
       sport: p.sport,
       league: p.league,
-      all: !p.teamsOnly && !!leagues[leagueKey(p.sport, p.league)]?.notify,
+      all: !p.teamsOnly,
     })),
     // Briefings cover everything followed, bells or not.
     briefing: {

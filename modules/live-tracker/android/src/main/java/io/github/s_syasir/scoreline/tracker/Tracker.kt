@@ -29,7 +29,17 @@ data class Prefs(
   val halftime: Boolean,
   val final: Boolean,
   val ongoing: Boolean,
+  val highlights: Boolean,
 )
+
+// Minutes since local midnight; start > end wraps past midnight.
+data class Quiet(val on: Boolean, val start: Int, val end: Int) {
+  fun active(now: Calendar = Calendar.getInstance()): Boolean {
+    if (!on || start == end) return false
+    val m = now.get(Calendar.HOUR_OF_DAY) * 60 + now.get(Calendar.MINUTE)
+    return if (start < end) m in start until end else m >= start || m < end
+  }
+}
 
 data class BriefSlot(val h: Int, val m: Int, val days: Set<Int>)
 data class BriefLeague(val sport: String, val league: String, val name: String, val teamsOnly: Boolean)
@@ -42,6 +52,7 @@ data class Config(
   val briefSlots: List<BriefSlot> = emptyList(),
   val briefLeagues: List<BriefLeague> = emptyList(),
   val hlLeagues: List<LeagueCfg> = emptyList(),
+  val quiet: Quiet = Quiet(false, 0, 0),
 ) {
   companion object {
     fun parse(s: String?): Config? {
@@ -52,7 +63,9 @@ data class Config(
         val prefs = Prefs(
           p.optBoolean("kickoff", true), p.optBoolean("goals", true), p.optBoolean("redCards", true),
           p.optBoolean("halftime", false), p.optBoolean("final", true), p.optBoolean("ongoing", true),
+          p.optBoolean("highlights", true),
         )
+        val q = o.optJSONObject("quiet") ?: JSONObject()
         val br = o.optJSONObject("briefing") ?: JSONObject()
         val bs = br.optJSONArray("slots") ?: JSONArray()
         val bl = br.optJSONArray("leagues") ?: JSONArray()
@@ -78,6 +91,7 @@ data class Config(
           (0 until hl.length()).map { hl.getJSONObject(it) }.map {
             LeagueCfg(it.getString("sport"), it.getString("league"), it.optString("name"), it.optBoolean("all"))
           },
+          Quiet(q.optBoolean("on", false), q.optInt("start", 23 * 60), q.optInt("end", 8 * 60)),
         )
       } catch (e: Exception) {
         Log.w(Tracker.TAG, "bad config", e)
@@ -109,6 +123,8 @@ data class Snap(
   val ids: Set<String>,
   val homeNames: List<String> = emptyList(),
   val awayNames: List<String> = emptyList(),
+  // Fight cards and races: one line per bout or finisher, main event first.
+  val results: List<String> = emptyList(),
 ) {
   fun toJson(): JSONObject = JSONObject()
     .put("state", state).put("status", status).put("period", period)
@@ -119,7 +135,13 @@ data class PollResult(val live: List<Snap>, val upcoming: List<Snap>)
 
 object Tracker {
   const val TAG = "ScorelineTracker"
-  const val CH_EVENTS = "live_events"
+  const val CH_KICKOFF = "alerts_kickoff"
+  const val CH_SCORES = "alerts_scores"
+  const val CH_CARDS = "alerts_cards"
+  const val CH_BREAKS = "alerts_breaks"
+  const val CH_FINAL = "alerts_final"
+  const val CH_RESULTS = "league_results"
+  const val CH_HIGHLIGHTS = "highlights"
   const val CH_TRACKING = "live_tracking"
   private const val PREFS = "scoreline_tracker"
   private const val SITE = "https://site.api.espn.com/apis/site/v2/sports"
@@ -133,12 +155,19 @@ object Tracker {
   fun ensureChannels(ctx: Context) {
     if (Build.VERSION.SDK_INT < Build.VERSION_CODES.O) return
     val nm = ctx.getSystemService(NotificationManager::class.java)
-    nm.createNotificationChannel(
-      NotificationChannel(CH_EVENTS, "Match alerts", NotificationManager.IMPORTANCE_HIGH).apply {
-        description = "Goals, kick-offs, red cards and final scores"
-        enableVibration(true)
-      },
-    )
+    // Replaced by one channel per alert type so each can get its own sound in system settings.
+    nm.deleteNotificationChannel("live_events")
+    for ((id, name, desc, imp) in listOf(
+      Ch(CH_KICKOFF, "Kick-offs", "Your teams' games starting", NotificationManager.IMPORTANCE_HIGH),
+      Ch(CH_SCORES, "Goals and scores", "Goals, runs, touchdowns and score corrections in your teams' games", NotificationManager.IMPORTANCE_HIGH),
+      Ch(CH_CARDS, "Red cards", "Red cards in your teams' games", NotificationManager.IMPORTANCE_HIGH),
+      Ch(CH_BREAKS, "Half-time and periods", "Half-time and end of quarter scores", NotificationManager.IMPORTANCE_DEFAULT),
+      Ch(CH_FINAL, "Final scores", "Full time in your teams' games", NotificationManager.IMPORTANCE_HIGH),
+      Ch(CH_RESULTS, "League results", "Final scores for competitions with the bell on, one updating list per day", NotificationManager.IMPORTANCE_DEFAULT),
+      Ch(CH_HIGHLIGHTS, "Highlights", "Highlight videos for your teams' games and UFC events", NotificationManager.IMPORTANCE_DEFAULT),
+    )) {
+      nm.createNotificationChannel(NotificationChannel(id, name, imp).apply { description = desc })
+    }
     nm.createNotificationChannel(
       NotificationChannel(CH_TRACKING, "Live tracking", NotificationManager.IMPORTANCE_LOW).apply {
         description = "Ongoing scores while a followed match is live"
@@ -146,6 +175,10 @@ object Tracker {
       },
     )
   }
+
+  private data class Ch(val id: String, val name: String, val desc: String, val imp: Int)
+
+  fun isQuiet(ctx: Context) = config(ctx)?.quiet?.active() ?: false
 
   private fun http(url: String): JSONObject {
     val c = URL(url).openConnection() as HttpURLConnection
@@ -234,7 +267,9 @@ object Tracker {
           }
         }
       }
+      val lines = if (multi && type.optString("state") == "post") eventResults(lc.sport, comps) else emptyList()
       out += Snap(
+        results = lines,
         id = ev.optString("id"),
         sport = lc.sport,
         league = lc.league,
@@ -261,6 +296,39 @@ object Tracker {
     return out
   }
 
+  private fun eventResults(sport: String, comps: JSONArray): List<String> {
+    fun name(c: JSONObject?) = (c?.optJSONObject("athlete") ?: c?.optJSONObject("team"))?.let {
+      it.optString("shortName").ifEmpty { it.optString("displayName") }
+    } ?: ""
+    val out = ArrayList<String>()
+    if (sport == "racing") {
+      val cs = comps.getJSONObject(comps.length() - 1).optJSONArray("competitors") ?: return out
+      val sorted = (0 until cs.length()).map { cs.getJSONObject(it) }.sortedBy { it.optInt("order", 99) }
+      sorted.take(3).forEachIndexed { i, c -> out += "${i + 1}. ${name(c)}" }
+      return out
+    }
+    // The last competition on an ESPN fight card is the main event.
+    for (i in comps.length() - 1 downTo 0) {
+      val c = comps.getJSONObject(i)
+      val st = c.optJSONObject("status") ?: continue
+      if (st.optJSONObject("type")?.optString("state") != "post") continue
+      val cs = c.optJSONArray("competitors") ?: continue
+      val all = (0 until cs.length()).map { cs.getJSONObject(it) }
+      val w = all.firstOrNull { it.optBoolean("winner") }
+      val l = all.firstOrNull { it !== w }
+      if (w == null) {
+        out += "${name(all.getOrNull(0))} vs ${name(all.getOrNull(1))} · Draw or no contest"
+      } else {
+        val rounds = c.optJSONObject("format")?.optJSONObject("regulation")?.optInt("periods") ?: 3
+        val period = st.optInt("period")
+        val method = if (period >= rounds && st.optDouble("clock", 0.0) >= 300.0) "Decision" else "R$period ${st.optString("displayClock")}"
+        out += "${name(w)} def. ${name(l)} · $method"
+      }
+      if (out.size == 5) break
+    }
+    return out
+  }
+
   // Every form a broadcaster might put in a video title; soccer nicknames ("Red Devils") never appear there.
   private fun names(t: JSONObject, sport: String): List<String> =
     listOfNotNull(
@@ -269,11 +337,6 @@ object Tracker {
     ).filter { it.isNotBlank() }.distinct()
 
   private fun hlLabel(s: Snap) = if (s.title.isNotEmpty()) s.title else scoreLine(s)
-
-  private fun relevant(cfg: Config, lc: LeagueCfg, s: Snap): Boolean {
-    if (lc.all) return true
-    return cfg.teams.any { it.notify && it.sport == s.sport && s.ids.contains(it.id) }
-  }
 
   private fun followsTeam(cfg: Config, s: Snap) = cfg.teams.any { it.sport == s.sport && s.ids.contains(it.id) }
 
@@ -296,7 +359,8 @@ object Tracker {
     val finished = ArrayList<HlGame>()
     val alertKeys = cfg.leagues.map { "${it.sport}/${it.league}" }.toSet()
     // Leagues where only followed teams (no bell) need highlights are polled too, but never alert.
-    val extra = cfg.hlLeagues.filter { "${it.sport}/${it.league}" !in alertKeys && Highlights.channelFor(it.sport, it.league) != null }
+    val extra = if (!cfg.prefs.highlights) emptyList() else cfg.hlLeagues.filter { "${it.sport}/${it.league}" !in alertKeys && Highlights.channelFor(it.sport, it.league) != null }
+    val results = ArrayList<Pair<LeagueCfg, Pair<Snap, Boolean>>>()
     for (lc in cfg.leagues + extra) {
       val alerts = "${lc.sport}/${lc.league}" in alertKeys
       val snaps = try {
@@ -309,17 +373,22 @@ object Tracker {
       for (s in snaps) {
         val key = "${s.sport}/${s.league}/${s.id}"
         if (!seen.add("${s.sport}/${s.id}")) continue
-        val bell = alerts && relevant(cfg, lc, s)
-        if (s.state == "post" && (bell || followsTeam(cfg, s) || (!alerts && lc.all))) {
+        // Play-by-play is for bell-on teams only; a league bell just collects final scores.
+        val teamBell = alerts && cfg.teams.any { it.notify && it.sport == s.sport && s.ids.contains(it.id) }
+        val leagueBell = alerts && lc.all
+        if (cfg.prefs.highlights && s.state == "post" && (followsTeam(cfg, s) || (s.sport == "mma" && lc.all))) {
           finished += HlGame(s.sport, s.league, s.id, s.date, s.homeNames, s.awayNames, s.title, hlLabel(s))
         }
-        if (!bell) continue
+        if (!teamBell && !leagueBell) continue
         val prev = stateJson.optJSONObject(key)
         val quiet = Mute.isMuted(muted, s)
         // Muted games still update their state, so unmuting doesn't replay what was missed.
-        if (prev != null && !quiet) diffAndNotify(ctx, cfg.prefs, prev, s)
+        if (prev != null && !quiet) {
+          if (teamBell) diffAndNotify(ctx, cfg.prefs, prev, s)
+          if (leagueBell && prev.optString("state") != "post" && s.state == "post") results += lc to (s to teamBell)
+        }
         stateJson.put(key, s.toJson())
-        if (quiet) continue
+        if (quiet || !teamBell) continue
         when (s.state) {
           "in" -> live += s
           "pre" -> if (s.date > 0 && s.date - System.currentTimeMillis() < 24 * 3600_000L) upcoming += s
@@ -331,6 +400,11 @@ object Tracker {
     for (k in keys) if (stateJson.optJSONObject(k)?.optLong("date", 0L)?.let { it in 1 until cutoff } == true) stateJson.remove(k)
     Mute.prune(ctx, cutoff)
     try {
+      postResults(ctx, results)
+    } catch (e: Exception) {
+      Log.w(TAG, "results failed", e)
+    }
+    if (cfg.prefs.highlights) try {
       Highlights.process(ctx, finished, muted, throttle = fromService)
     } catch (e: Exception) {
       Log.w(TAG, "highlights failed", e)
@@ -356,10 +430,10 @@ object Tracker {
     val phs = prev.optInt("hs")
     val pas = prev.optInt("as")
     val pPeriod = prev.optInt("period")
-    val events = ArrayList<Pair<String, String>>()
+    val events = ArrayList<Triple<String, String, String>>()
 
     if (pState == "pre" && s.state == "in" && p.kickoff) {
-      events += (if (s.title.isNotEmpty()) "Underway: ${s.title}" else "Kick-off: ${s.home} vs ${s.away}") to s.short
+      events += Triple(if (s.title.isNotEmpty()) "Underway: ${s.title}" else "Kick-off: ${s.home} vs ${s.away}", s.short, CH_KICKOFF)
     }
     val scored = s.hs + s.aws > phs + pas
     if (scored && s.state != "pre" && p.goals && s.sport in SCORE_ALERT_SPORTS) {
@@ -370,29 +444,101 @@ object Tracker {
         else -> "SCORE"
       }
       val body = listOf(s.lastScorer.takeIf { s.sport == "soccer" && it.isNotEmpty() }, s.short).filterNotNull().joinToString(" · ")
-      events += "$word! $who · ${scoreLine(s)}" to body
+      events += Triple("$word! $who · ${scoreLine(s)}", body, CH_SCORES)
     }
     if (s.hs + s.aws < phs + pas && s.state == "in" && p.goals) {
-      events += "Score corrected · ${scoreLine(s)}" to s.short
+      events += Triple("Score corrected · ${scoreLine(s)}", s.short, CH_SCORES)
     }
     if ((s.hr > prev.optInt("hr") || s.ar > prev.optInt("ar")) && p.redCards) {
       val who = if (s.hr > prev.optInt("hr")) s.home else s.away
-      events += "Red card · $who" to "${scoreLine(s)} · ${s.short}"
+      events += Triple("Red card · $who", "${scoreLine(s)} · ${s.short}", CH_CARDS)
     }
     if (p.halftime && s.state == "in") {
       if (s.status.contains("HALFTIME") && !pStatus.contains("HALFTIME")) {
-        events += "Half-time · ${scoreLine(s)}" to ""
+        events += Triple("Half-time · ${scoreLine(s)}", "", CH_BREAKS)
       } else if (s.sport == "basketball" && s.period > pPeriod && pPeriod > 0) {
-        events += "End of Q$pPeriod · ${scoreLine(s)}" to s.short
+        events += Triple("End of Q$pPeriod · ${scoreLine(s)}", s.short, CH_BREAKS)
       }
     }
     if (pState == "in" && s.state == "post" && p.final) {
-      events += "${if (s.sport == "soccer") "Full time" else "Final"} · ${scoreLine(s)}" to s.short
+      events += Triple("${if (s.sport == "soccer") "Full time" else "Final"} · ${scoreLine(s)}", finalBody(s), CH_FINAL)
     }
     if (pState == "pre" && s.state == "post" && p.final && s.title.isEmpty()) {
-      events += "Final · ${scoreLine(s)}" to s.short
+      events += Triple("Final · ${scoreLine(s)}", s.short, CH_FINAL)
     }
-    for ((title, body) in events) notify(ctx, s, title, body)
+    for ((title, body, ch) in events) notify(ctx, s, title, body, ch)
+  }
+
+  private val etDay = SimpleDateFormat("yyyyMMdd", Locale.US).apply { timeZone = TimeZone.getTimeZone("America/New_York") }
+
+  private fun leagueIntent(ctx: Context, sport: String, league: String, code: Int): PendingIntent {
+    val i = Intent(Intent.ACTION_VIEW, Uri.parse("scoreline://league/$sport/$league"))
+      .setPackage(ctx.packageName)
+      .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TOP)
+    return PendingIntent.getActivity(ctx, code, i, PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE)
+  }
+
+  // One updating notification per league and matchday; fight cards and races get one per event.
+  private fun postResults(ctx: Context, items: List<Pair<LeagueCfg, Pair<Snap, Boolean>>>) {
+    if (items.isEmpty()) return
+    ensureChannels(ctx)
+    val quiet = isQuiet(ctx)
+    val nm = NotificationManagerCompat.from(ctx)
+    val sp = prefs(ctx)
+    val store = try { JSONObject(sp.getString("results", "{}") ?: "{}") } catch (e: Exception) { JSONObject() }
+    val touched = LinkedHashMap<String, Pair<LeagueCfg, Boolean>>()
+    for ((lc, pair) in items) {
+      val (s, ownTeam) = pair
+      if (s.title.isNotEmpty()) {
+        val nid = "res/${s.sport}/${s.id}".hashCode()
+        val lines = s.results.ifEmpty { listOf(s.short) }
+        val n = NotificationCompat.Builder(ctx, CH_RESULTS)
+          .setSmallIcon(smallIcon(ctx))
+          .setContentTitle("${s.title} · Results")
+          .setContentText(lines.first())
+          .setStyle(NotificationCompat.InboxStyle().also { st -> lines.forEach { st.addLine(it) } })
+          .setColor(0xFFB8F34A.toInt())
+          .setSilent(quiet)
+          .setAutoCancel(true)
+          .setContentIntent(openIntent(ctx, s))
+          .build()
+        try { nm.notify(nid, n) } catch (e: SecurityException) { Log.w(TAG, "no notification permission", e) }
+        continue
+      }
+      val key = "${s.sport}/${s.league}/${etDay.format(s.date)}"
+      val e = store.optJSONObject(key) ?: JSONObject().put("lines", JSONArray()).put("ids", JSONArray()).put("date", s.date)
+      val ids = e.getJSONArray("ids")
+      if ((0 until ids.length()).any { ids.optString(it) == s.id }) continue
+      ids.put(s.id)
+      e.getJSONArray("lines").put(scoreLine(s))
+      store.put(key, e)
+      // Games of your own bell-on teams already had their own final alert, so they join the list quietly.
+      val loud = (touched[key]?.second ?: false) || !ownTeam
+      touched[key] = lc to loud
+    }
+    for ((key, v) in touched) {
+      val (lc, loud) = v
+      val e = store.getJSONObject(key)
+      val arr = e.getJSONArray("lines")
+      val lines = (0 until arr.length()).map { arr.getString(it) }.reversed()
+      val name = lc.name.ifEmpty { lc.league }
+      val n = NotificationCompat.Builder(ctx, CH_RESULTS)
+        .setSmallIcon(smallIcon(ctx))
+        .setContentTitle("$name results")
+        .setContentText(if (lines.size == 1) lines[0] else "${lines[0]} · ${lines.size} final")
+        .setStyle(NotificationCompat.InboxStyle().also { st -> lines.forEach { st.addLine(it) } }.setSummaryText("${lines.size} final"))
+        .setNumber(lines.size)
+        .setColor(0xFFB8F34A.toInt())
+        .setOnlyAlertOnce(true)
+        .setSilent(quiet || !loud)
+        .setAutoCancel(true)
+        .setContentIntent(leagueIntent(ctx, lc.sport, lc.league, "res/$key".hashCode()))
+        .build()
+      try { nm.notify("res/$key".hashCode(), n) } catch (ex: SecurityException) { Log.w(TAG, "no notification permission", ex) }
+    }
+    val cutoff = System.currentTimeMillis() - 3 * 86400_000L
+    for (k in store.keys().asSequence().toList()) if ((store.optJSONObject(k)?.optLong("date") ?: 0L) < cutoff) store.remove(k)
+    sp.edit().putString("results", store.toString()).apply()
   }
 
   fun openIntent(ctx: Context, s: Snap?): PendingIntent {
@@ -412,9 +558,12 @@ object Tracker {
     return if (id != 0) id else ctx.applicationInfo.icon
   }
 
-  fun notify(ctx: Context, s: Snap?, title: String, body: String) {
+  private fun finalBody(s: Snap) = if (s.results.isNotEmpty()) s.results.first() else s.short
+
+  fun notify(ctx: Context, s: Snap?, title: String, body: String, channel: String = CH_SCORES) {
     ensureChannels(ctx)
-    val n = NotificationCompat.Builder(ctx, CH_EVENTS)
+    val n = NotificationCompat.Builder(ctx, channel)
+      .setSilent(isQuiet(ctx))
       .setSmallIcon(smallIcon(ctx))
       .setContentTitle(title)
       .setContentText(body.ifEmpty { null })

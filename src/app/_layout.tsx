@@ -46,6 +46,7 @@ function Root() {
       <Stack.Screen name="team/[sport]/[league]/[id]" options={{ animation: 'slide_from_right' }} />
       <Stack.Screen name="league/[sport]/[league]" options={{ animation: 'slide_from_right' }} />
       <Stack.Screen name="article/[id]" options={{ animation: 'slide_from_right' }} />
+      <Stack.Screen name="following" options={{ animation: 'slide_from_right' }} />
     </Stack>
   );
 }

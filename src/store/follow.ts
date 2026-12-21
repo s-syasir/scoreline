@@ -32,7 +32,17 @@ export interface NotifPrefs {
   halftime: boolean;
   final: boolean;
   ongoing: boolean;
+  highlights: boolean;
 }
+
+// Minutes since local midnight; alerts inside the window post silently.
+export interface QuietHours {
+  on: boolean;
+  start: number;
+  end: number;
+}
+
+export const DEFAULT_QUIET: QuietHours = { on: true, start: 23 * 60, end: 8 * 60 };
 
 export interface Briefing {
   id: string;
@@ -53,6 +63,7 @@ interface FollowState {
   leagues: Record<string, { notify: boolean }>;
   teams: Record<string, FollowedTeam>;
   notif: NotifPrefs;
+  quiet: QuietHours;
   tracking: boolean;
   briefings: Briefing[];
   onboarded: boolean;
@@ -62,6 +73,7 @@ interface FollowState {
   toggleTeam: (t: Omit<FollowedTeam, 'notify'>) => void;
   setTeamNotify: (sport: string, id: string, on: boolean) => void;
   setNotif: (p: Partial<NotifPrefs>) => void;
+  setQuiet: (p: Partial<QuietHours>) => void;
   setTracking: (on: boolean) => void;
   setBriefing: (id: string, p: Partial<Briefing>) => void;
   setOnboarded: () => void;
@@ -74,7 +86,8 @@ export const useFollow = create<FollowState>()(
     (set) => ({
       leagues: {},
       teams: {},
-      notif: { kickoff: true, goals: true, redCards: true, halftime: false, final: true, ongoing: true },
+      notif: { kickoff: true, goals: true, redCards: true, halftime: false, final: true, ongoing: true, highlights: true },
+      quiet: DEFAULT_QUIET,
       tracking: true,
       briefings: DEFAULT_BRIEFINGS,
       onboarded: false,
@@ -113,11 +126,23 @@ export const useFollow = create<FollowState>()(
           return { teams: { ...s.teams, [k]: { ...s.teams[k], notify: on } } };
         }),
       setNotif: (p) => set((s) => ({ notif: { ...s.notif, ...p } })),
+      setQuiet: (p) => set((s) => ({ quiet: { ...s.quiet, ...p } })),
       setTracking: (on) => set({ tracking: on }),
       setBriefing: (id, p) => set((s) => ({ briefings: s.briefings.map((b) => (b.id === id ? { ...b, ...p } : b)) })),
       setOnboarded: () => set({ onboarded: true }),
     }),
-    { name: 'follow', storage: createJSONStorage(() => storage), version: 1 },
+    {
+      name: 'follow',
+      storage: createJSONStorage(() => storage),
+      version: 2,
+      migrate: (old: any, version) => {
+        if (version < 2) {
+          old.notif = { ...old.notif, highlights: true };
+          old.quiet = DEFAULT_QUIET;
+        }
+        return old;
+      },
+    },
   ),
 );
 

@@ -106,6 +106,13 @@ class LiveTrackerModule : Module() {
 
     AsyncFunction("unmute") { key: String ->
       Mute.unmute(ctx, key)
+      if (LiveService.running) LiveService.start(ctx)
+    }
+
+    AsyncFunction("mute") { sport: String, league: String, id: String, label: String, date: Double ->
+      Mute.mute(ctx, sport, league, id, label, date.toLong())
+      NotificationManagerCompat.from(ctx).cancel(id.hashCode())
+      if (LiveService.running) LiveService.start(ctx)
     }
 
     Function("highlightLeagues") {

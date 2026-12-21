@@ -2,14 +2,14 @@
 
 Live scores, match centre, squads and injuries, news and match alerts for the sports, competitions and teams you follow. Android, React Native (Expo). No account, no tracking, no Google Play Services.
 
-<p><img src="fastlane/metadata/android/en-US/images/phoneScreenshots/1.png" width="200" alt="Matches"> <img src="fastlane/metadata/android/en-US/images/phoneScreenshots/8.png" width="200" alt="Live match centre"> <img src="fastlane/metadata/android/en-US/images/phoneScreenshots/3.png" width="200" alt="Football starting XI"> <img src="fastlane/metadata/android/en-US/images/phoneScreenshots/4.png" width="200" alt="NBA squad with injuries"></p>
+<p><img src="fastlane/metadata/android/en-US/images/phoneScreenshots/1.png" width="200" alt="Matches"> <img src="fastlane/metadata/android/en-US/images/phoneScreenshots/2.png" width="200" alt="Match highlights"> <img src="fastlane/metadata/android/en-US/images/phoneScreenshots/8.png" width="200" alt="Live match centre"> <img src="fastlane/metadata/android/en-US/images/phoneScreenshots/3.png" width="200" alt="Football starting XI"></p>
 
 More screenshots are in [`fastlane/metadata/android/en-US/images/phoneScreenshots`](fastlane/metadata/android/en-US/images/phoneScreenshots).
 
 ## Features
 
-- **Follow tree**: pick sports, then competitions, then teams. Following a team covers all its competitions, cups included.
-- **Matches**: day strip, live and "my teams" filters, a hero carousel for your teams, league cards with live minute, red cards and followed-team markers. Refreshes every 20 seconds while anything is live.
+- **Three tabs**: Matches, News and Settings. What you follow lives at the top of Settings, with the full sport, competition and team picker one tap away. Following a team covers all its competitions, cups included.
+- **Matches**: day strip, live and "my teams" filters, a hero carousel for your teams, league cards with live minute, red cards and followed-team markers. Long-press any game to mute or unmute it. Refreshes every 20 seconds while anything is live.
 - **Match centre**, sport-aware:
   - Football: key moments timeline, stat comparison, lineups on a pitch (formation, goals, cards, subs), table.
   - NBA, NFL, NHL, MLB: line score, win probability, scoring plays, top performers, full box score, standings.
@@ -17,9 +17,14 @@ More screenshots are in [`fastlane/metadata/android/en-US/images/phoneScreenshot
 - **Team pages**: fixtures, results, squad, news, table.
   - Squad shows depth chart starters (NBA on a court, MLB on a diamond, NFL units, NHL lines) with injury status, details and expected return.
   - Football clubs get the usual starting XI computed from their last six lineups. ESPN publishes no football injury data, so regulars missing from the latest matchday squad are flagged instead.
-- **News**: stories for what you follow, plus a transfers and trades feed. ESPN stories open in a built-in reader with photos and links between stories, no ads or cookie banners.
-- **Highlights**: once a game you follow (bell on, or a followed team) has finished, the app watches the league's official YouTube channel and notifies you when the highlights are up. The match page gets a Highlights tab with the full highlights and, for football, goal clips. Videos open as plain YouTube links, so Android hands them to whatever app you've set for them (NewPipe, PipePipe, a URL checker, the YouTube app). For older games, the tab's "Search again" button looks them up on demand.
-- **Alerts**: kick-off, goals and scores, red cards, half-time and periods, full time, and a pinned live-scores notification. Every alert has a Mute button for that match; muted matches are listed on the Matches tab to unmute.
+- **News**: stories for what you follow, plus a transfers and trades feed. ESPN stories open in a built-in reader with photos and links between stories, no ads or cookie banners. ESPN videos are marked as such and open on the website.
+- **Highlights**: once a game of a team you follow (bell or not) or a UFC event (with the UFC bell on) has finished, the app watches the league's official YouTube channel and notifies you when the highlights are up. The match page gets a Highlights tab with the full highlights and, for football, goal clips. Videos open as plain YouTube links, so Android hands them to whatever app you've set for them (NewPipe, PipePipe, a URL checker, the YouTube app). For older games, the tab's "Search again" button looks them up on demand.
+- **Alerts** come in two levels:
+  - Teams with the bell on get play-by-play: kick-off, goals and scores, red cards, half-time and periods, full time, and a pinned live-scores notification while they play.
+  - Competitions with the bell on get results only: one notification per competition per matchday that fills in each final score as it comes in. UFC and F1 send one results notification per event (each bout's winner and method, or the podium).
+  - Every alert type has its own Android notification category, so each can get its own sound or be silenced in system settings.
+  - Quiet hours (11 PM to 8 AM by default) post alerts silently overnight; they wait in the shade.
+  - Mute a single match from its notification, the top of its match page, or a long-press in the Matches list. Muted matches are listed on the Matches tab to unmute.
 - **Daily briefings**: one notification at times you choose listing today's games for everything you follow.
 - **Backup**: automatic backup of your follows and settings to a folder you choose, with restore.
 
@@ -38,7 +43,7 @@ Releases are signed with this certificate (SHA-256), which you can check with [A
 | Permission | Why |
 | --- | --- |
 | Internet, network state | Fetch scores and news |
-| Notifications | Match alerts, briefings and the pinned live score |
+| Notifications | Match alerts, league results, highlights, briefings and the pinned live score |
 | Exact alarms | Start tracking 90 seconds before a followed kick-off, and fire briefings on time |
 | Foreground service | Poll live games while they're on, shown as the pinned live-score notification |
 | Run at startup | Re-arm kick-off and briefing alarms after a reboot |
@@ -144,10 +149,13 @@ Follows, settings and the muted list never leave the phone:
 
 There is no server to send push notifications, so a small Kotlin module (`modules/live-tracker`) does the work on the phone:
 
-1. A WorkManager job polls every 15 minutes and sets an exact alarm 90 seconds before each followed kick-off.
-2. The alarm starts a foreground service that polls the ESPN scoreboard every 30 seconds while a followed game is live, compares it with the last poll, and posts alerts. It stops itself once nothing is live.
+1. A WorkManager job polls every 15 minutes and sets an exact alarm 90 seconds before each kick-off of a team with the bell on.
+2. The alarm starts a foreground service that polls the ESPN scoreboard every 30 seconds while one of those games is live, compares it with the last poll, and posts alerts. It stops itself once nothing is live.
+   Competitions with the bell on don't start the service: their final scores are picked up by whichever poll runs next (the service's 30-second loop if one of your teams is playing, otherwise the 15-minute job) and added to that day's results notification.
 3. Briefings are their own exact alarms, and each one also refreshes the kick-off alarms.
-4. The Mute button on an alert writes the match to a muted list. Muted games keep updating quietly but post nothing, and they drop off the list three days after kick-off.
+4. The Mute button on an alert or match page (or a long-press in the Matches list) writes the match to a muted list. Muted games keep updating quietly but post nothing, and they drop off the list three days after kick-off.
+
+5. Quiet hours are checked when each notification is posted: inside the window it goes out silently.
 
 Android only lets an app start a foreground service from the background in a few cases, and exact alarms are one of them. Setting battery usage to "Unrestricted" keeps the 15-minute check on time but isn't required.
 

@@ -12,6 +12,7 @@ empty (off-season, no live games) and only need a look if they persist.
 import json
 import re
 import sys
+import time
 import urllib.request
 import xml.etree.ElementTree as ET
 from datetime import date, datetime, timedelta, timezone
@@ -202,6 +203,20 @@ def special_leagues():
             record("WARN", f"{sport}/{league} scoreboard", "no events today (off-season?)")
         else:
             check(f"{sport}/{league} scoreboard", "", req, data=d)
+    # The UFC results notification reads winners, round and clock from the last month's finished cards.
+    s, d = fetch_json(f"{SITE}/mma/ufc/scoreboard?dates={ymd(today - timedelta(days=30))}-{ymd(today)}&limit=400")
+    done = {"events": [e for e in (d or {}).get("events", []) if e.get("status", {}).get("type", {}).get("state") == "post"]}
+    if d is None:
+        record("FAIL", "mma/ufc results", f"HTTP {s}")
+    elif not done["events"]:
+        record("WARN", "mma/ufc results", "no finished card in the last 30 days")
+    else:
+        check("mma/ufc results", "", [
+            "events[].competitions[].competitors[].winner",
+            "events[].competitions[].status.period",
+            "events[].competitions[].status.displayClock",
+            "events[].competitions[].format.regulation.periods",
+        ], data=done)
 
 
 def catalog():
@@ -263,7 +278,12 @@ def youtube():
         record("FAIL", "youtube channels", "CHANNELS map not found in Highlights.kt")
         return
     for league, cid, name in channels:
-        s, body = fetch(f"https://www.youtube.com/feeds/videos.xml?channel_id={cid}")
+        # YouTube's feed server throws the odd 503; the app just retries on its next poll.
+        for attempt in range(3):
+            s, body = fetch(f"https://www.youtube.com/feeds/videos.xml?channel_id={cid}")
+            if s == 200:
+                break
+            time.sleep(5)
         try:
             entries = ET.fromstring(body).findall("a:entry", ATOM)
         except ET.ParseError:

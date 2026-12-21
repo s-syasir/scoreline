@@ -4,13 +4,12 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useQuery } from '@tanstack/react-query';
 import MaterialCommunityIcons from '@expo/vector-icons/MaterialCommunityIcons';
 import { router } from 'expo-router';
-import Animated, { FadeInDown } from 'react-native-reanimated';
 import { getNews, getTransactions, isTransferish, NewsItem } from '../../api/espn';
 import { getFeed } from '../../api/rss';
 import { getLeague, leagueKey, LEAGUES } from '../../data/catalog';
 import { useFollow } from '../../store/follow';
 import { C } from '../../theme';
-import { Button, Chip, Empty, Logo, Segmented, Skeleton, T } from '../../components/ui';
+import { Button, Chip, Empty, Logo, Rise, Segmented, Skeleton, T } from '../../components/ui';
 import { NewsList } from '../../components/News';
 import { TAB_BAR_SPACE } from '../../components/TabBar';
 
@@ -140,7 +139,7 @@ export default function News() {
           })}
         </ScrollView>
       )}
-      <Animated.View key={`${tab}-${scope}`} entering={FadeInDown.duration(260)} style={{ paddingHorizontal: 16, marginTop: sources.leagueSet.length > 1 ? 0 : 16 }}>
+      <Rise key={`${tab}-${scope}`} style={{ paddingHorizontal: 16, marginTop: sources.leagueSet.length > 1 ? 0 : 16 }}>
         {!sources.leagueSet.length ? (
           <Empty
             icon={<MaterialCommunityIcons name="newspaper-variant-outline" size={44} color={C.accent} />}
@@ -164,7 +163,7 @@ export default function News() {
             body={tab === 1 ? 'Trades, signings and transfer gossip for what you follow appear here.' : undefined}
           />
         )}
-      </Animated.View>
+      </Rise>
     </ScrollView>
   );
 }
