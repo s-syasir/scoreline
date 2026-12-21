@@ -43,7 +43,7 @@ class LiveService : Service() {
   private val loop = object : Runnable {
     override fun run() {
       val r = try {
-        Tracker.poll(this@LiveService)
+        Tracker.poll(this@LiveService, fromService = true)
       } catch (e: Exception) {
         Log.w(Tracker.TAG, "live poll failed", e)
         PollResult(emptyList(), emptyList())

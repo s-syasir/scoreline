@@ -53,15 +53,18 @@ object Mute {
     sp.edit().putString("muted", m.toString()).commit()
   }
 
-  fun action(ctx: Context, s: Snap): PendingIntent {
+  fun action(ctx: Context, s: Snap): PendingIntent = action(ctx, s.sport, s.league, s.id, label(s), s.date, s.id.hashCode())
+
+  fun action(ctx: Context, sport: String, league: String, id: String, label: String, date: Long, nid: Int): PendingIntent {
     val i = Intent(ctx, MuteReceiver::class.java)
       .setAction(MuteReceiver.ACTION)
-      .putExtra("sport", s.sport)
-      .putExtra("league", s.league)
-      .putExtra("id", s.id)
-      .putExtra("label", label(s))
-      .putExtra("date", s.date)
-    return PendingIntent.getBroadcast(ctx, key(s.sport, s.id).hashCode(), i, PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE)
+      .putExtra("sport", sport)
+      .putExtra("league", league)
+      .putExtra("id", id)
+      .putExtra("label", label)
+      .putExtra("date", date)
+      .putExtra("nid", nid)
+    return PendingIntent.getBroadcast(ctx, key(sport, id).hashCode() xor nid, i, PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE)
   }
 }
 
@@ -71,7 +74,7 @@ class MuteReceiver : BroadcastReceiver() {
     val sport = intent.getStringExtra("sport") ?: return
     val id = intent.getStringExtra("id") ?: return
     Mute.mute(ctx, sport, intent.getStringExtra("league") ?: "", id, intent.getStringExtra("label") ?: "", intent.getLongExtra("date", 0L))
-    NotificationManagerCompat.from(ctx).cancel(id.hashCode())
+    NotificationManagerCompat.from(ctx).cancel(intent.getIntExtra("nid", id.hashCode()))
     // Restarting the running service re-polls at once, so the pinned score drops the muted game.
     if (LiveService.running) LiveService.start(ctx)
   }

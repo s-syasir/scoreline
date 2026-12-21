@@ -28,6 +28,12 @@
 <li>Daily briefings at times you choose with today's games, what's live and your teams' results.</li>
 </ul>
 
+<p><b>Highlights</b></p>
+<ul>
+<li>A notification when the official highlights of a game you follow are up on the league's YouTube channel (NBC Sports for the Premier League, CBS Sports Golazo for the Champions League, and the NBA, WNBA, NFL, NHL, MLB, MLS and UFC channels).</li>
+<li>A Highlights tab on the match page with the full highlights and football goal clips. Videos open as normal YouTube links in whichever app you choose.</li>
+</ul>
+
 <p><b>News</b></p>
 <ul>
 <li>Stories for what you follow, plus transfers, trades and signings.</li>
@@ -39,4 +45,4 @@
 <li>Automatic backup of everything you follow and all alert settings to a folder you choose, and one-tap restore.</li>
 </ul>
 
-<p>Scores, stats and news come from ESPN's public web endpoints and transfer gossip from BBC Sport RSS. Scoreline is not affiliated with ESPN, the BBC or any league or team. These services are not free software and can change without notice.</p>
+<p>Scores, stats and news come from ESPN's public web endpoints transfer gossip from BBC Sport RSS, and highlights from the leagues' public YouTube feeds. Scoreline is not affiliated with ESPN, the BBC, YouTube or any league or team. These services are not free software and can change without notice.</p>

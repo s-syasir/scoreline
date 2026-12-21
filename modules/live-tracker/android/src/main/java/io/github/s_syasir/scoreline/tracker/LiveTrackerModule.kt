@@ -8,7 +8,9 @@ import android.os.Build
 import android.os.PowerManager
 import android.provider.Settings
 import androidx.core.app.NotificationManagerCompat
+import expo.modules.kotlin.Promise
 import expo.modules.kotlin.modules.Module
+import org.json.JSONObject
 import expo.modules.kotlin.modules.ModuleDefinition
 
 class LiveTrackerModule : Module() {
@@ -23,7 +25,7 @@ class LiveTrackerModule : Module() {
       Tracker.prefs(c).edit().putString("config", json).apply()
       val cfg = Config.parse(json)
       Briefing.schedule(c)
-      if (cfg == null || !cfg.enabled || cfg.leagues.isEmpty()) {
+      if (cfg == null || !cfg.enabled || (cfg.leagues.isEmpty() && cfg.hlLeagues.isEmpty())) {
         PollWorker.cancel(c)
         Tracker.cancelKickoffs(c)
         LiveService.stop(c)
@@ -37,7 +39,7 @@ class LiveTrackerModule : Module() {
     AsyncFunction("syncNow") {
       val c = ctx
       val cfg = Tracker.config(c)
-      if (cfg != null && cfg.enabled && cfg.leagues.isNotEmpty()) {
+      if (cfg != null && cfg.enabled && (cfg.leagues.isNotEmpty() || cfg.hlLeagues.isNotEmpty())) {
         Thread {
           try {
             val r = Tracker.poll(c)
@@ -104,6 +106,25 @@ class LiveTrackerModule : Module() {
 
     AsyncFunction("unmute") { key: String ->
       Mute.unmute(ctx, key)
+    }
+
+    Function("highlightLeagues") {
+      Highlights.CHANNELS.keys.toList()
+    }
+
+    AsyncFunction("getHighlights") { key: String ->
+      Highlights.get(ctx, key)?.toString() ?: ""
+    }
+
+    AsyncFunction("findHighlights") { json: String, promise: Promise ->
+      val c = ctx
+      Thread {
+        try {
+          promise.resolve(Highlights.find(c, HlGame.from(JSONObject(json))).toString())
+        } catch (e: Exception) {
+          promise.reject("ERR_HIGHLIGHTS", e.message ?: "search failed", e)
+        }
+      }.start()
     }
 
     AsyncFunction("testBriefing") {

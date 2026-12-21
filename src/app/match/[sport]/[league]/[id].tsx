@@ -1,15 +1,16 @@
-import React, { useEffect, useMemo, useState } from 'react';
+import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { RefreshControl, StyleSheet, View } from 'react-native';
 import { router, useLocalSearchParams } from 'expo-router';
 import { useQuery } from '@tanstack/react-query';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { LinearGradient } from 'expo-linear-gradient';
 import MaterialCommunityIcons from '@expo/vector-icons/MaterialCommunityIcons';
-import Animated, { FadeIn, FadeInDown, interpolate, Extrapolation, useAnimatedScrollHandler, useAnimatedStyle, useSharedValue } from 'react-native-reanimated';
+import Animated, { FadeIn, interpolate, Extrapolation, useAnimatedScrollHandler, useAnimatedStyle, useSharedValue } from 'react-native-reanimated';
 import { getEventRaw, getStandings, getSummary, Match, normalizeEvent, normalizeTeamEvent, Side } from '../../../../api/espn';
 import { getLeague } from '../../../../data/catalog';
 import { C, F, R, visibleColor, withAlpha } from '../../../../theme';
-import { Card, LiveDot, Logo, Segmented, SectionTitle, Skeleton, T, Tap } from '../../../../components/ui';
+import { Card, LiveDot, Logo, Rise, Segmented, SectionTitle, Skeleton, T, Tap } from '../../../../components/ui';
+import { hasHighlights, HighlightsTab } from '../../../../components/Highlights';
 import { BoxScore, FormGuide, InfoCard, Leaders, LineScore, NoData, ScoringPlays, StandingsTable, StatCompare, Timeline, WinProb } from '../../../../components/match/Sections';
 import { Lineups } from '../../../../components/match/Pitch';
 import { countdown, kickoff, longDate, statusLabel } from '../../../../lib/format';
@@ -225,11 +226,12 @@ function FightView({ ev }: { ev: any }) {
 }
 
 export default function MatchScreen() {
-  const { sport, league, id, d } = useLocalSearchParams<{ sport: string; league: string; id: string; d?: string }>();
+  const { sport, league, id, d, tab: openTab } = useLocalSearchParams<{ sport: string; league: string; id: string; d?: string; tab?: string }>();
   const insets = useSafeAreaInsets();
   const def = getLeague(sport, league);
   const kind = def?.kind ?? 'team';
   const [tab, setTab] = useState(0);
+  const [hlRefresh, setHlRefresh] = useState(0);
 
   const summaryQ = useQuery({
     queryKey: ['summary', sport, league, id],
@@ -238,7 +240,7 @@ export default function MatchScreen() {
     refetchInterval: (q) => (q.state.data?.header?.competitions?.[0]?.status?.type?.state === 'in' ? 20_000 : false),
   });
   const rawQ = useQuery({
-    queryKey: ['eventRaw', sport, league, id],
+    queryKey: ['eventRaw', sport, league, id, d],
     queryFn: () => getEventRaw(sport, league, id, d),
     enabled: kind !== 'team',
     refetchInterval: (q) => (q.state.data?.status?.type?.state === 'in' ? 30_000 : false),
@@ -260,12 +262,27 @@ export default function MatchScreen() {
     return rawQ.data ? normalizeEvent(rawQ.data, sport, league, kind)[0] ?? null : null;
   }, [summary, rawQ.data, kind, sport, league]);
 
+  const started = !!m && m.state !== 'pre';
   const tabs = useMemo(() => {
+    const hl = started && hasHighlights(sport, league);
+    if (kind === 'fight') return hl ? ['Card', 'Highlights'] : [];
     if (kind !== 'team') return [];
     const t = sport === 'soccer' ? ['Summary', 'Stats', 'Lineups'] : ['Summary', 'Box score', 'Stats'];
     if (def?.hasTable) t.push('Table');
+    if (hl) t.push('Highlights');
     return t;
-  }, [kind, sport, def]);
+  }, [kind, sport, league, def, started]);
+
+  // Highlight notifications open the match straight on its Highlights tab.
+  const opened = useRef(false);
+  useEffect(() => {
+    if (opened.current || openTab !== 'highlights') return;
+    const i = tabs.indexOf('Highlights');
+    if (i >= 0) {
+      opened.current = true;
+      setTab(i);
+    }
+  }, [tabs, openTab]);
 
   const y = useSharedValue(0);
   const onScroll = useAnimatedScrollHandler((e) => {
@@ -301,6 +318,8 @@ export default function MatchScreen() {
     );
   } else if (kind === 'race') {
     body = <RaceView ev={rawQ.data} />;
+  } else if (tabName === 'Highlights') {
+    body = <HighlightsTab m={m} refreshKey={hlRefresh} />;
   } else if (kind === 'fight') {
     body = <FightView ev={rawQ.data} />;
   } else if (tabName === 'Summary') {
@@ -406,6 +425,7 @@ export default function MatchScreen() {
           <RefreshControl
             refreshing={refreshing}
             onRefresh={() => {
+              if (tabName === 'Highlights') setHlRefresh((n) => n + 1);
               if (kind === 'team') summaryQ.refetch();
               else rawQ.refetch();
             }}
@@ -442,9 +462,9 @@ export default function MatchScreen() {
             <Segmented tabs={tabs} index={tab} onChange={setTab} />
           </View>
         )}
-        <Animated.View key={tabName ?? 'body'} entering={FadeInDown.duration(260)} style={{ paddingHorizontal: 16, paddingTop: 14 }}>
+        <Rise key={tabName ?? 'body'} style={{ paddingHorizontal: 16, paddingTop: 14 }}>
           {body}
-        </Animated.View>
+        </Rise>
       </Animated.ScrollView>
     </View>
   );

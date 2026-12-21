@@ -2,7 +2,7 @@
 """Checks that the data sources Scoreline parses still return what the app expects.
 
 Usage:
-  python3 scripts/api_probe.py            check ESPN + BBC against the fields the app reads
+  python3 scripts/api_probe.py            check ESPN, BBC and YouTube against the fields the app reads
   python3 scripts/api_probe.py --backups  check the alternative sources in docs/data-sources.json
   python3 scripts/api_probe.py --backups --write  also record results and regenerate docs/DATA_SOURCES.md
 
@@ -229,6 +229,64 @@ def rss():
         record("OK" if ok else "FAIL", name, "" if ok else f"HTTP {s}, {len(items)} items")
 
 
+HIGHLIGHTS_KT = ROOT / "modules/live-tracker/android/src/main/java/io/github/s_syasir/scoreline/tracker/Highlights.kt"
+ATOM = {"a": "http://www.w3.org/2005/Atom", "yt": "http://www.youtube.com/xml/schemas/2015"}
+
+
+def yt_initial_data(html):
+    m = re.search(r"var ytInitialData = (\{.*?\});</script>", html, re.S)
+    if m:
+        return json.loads(m.group(1))
+    m = re.search(r"var ytInitialData = '(.*?)';</script>", html, re.S)
+    if m:
+        # mobile pages ship it as a JS string with \xNN escapes
+        return json.loads(re.sub(r"\\x([0-9a-fA-F]{2})", lambda x: chr(int(x.group(1), 16)), m.group(1)).replace("\\\\", "\\"))
+    return None
+
+
+def yt_videos(node, out):
+    if isinstance(node, dict):
+        for k, v in node.items():
+            if k in ("videoRenderer", "compactVideoRenderer", "videoWithContextRenderer") and isinstance(v, dict):
+                out.append(v)
+            else:
+                yt_videos(v, out)
+    elif isinstance(node, list):
+        for v in node:
+            yt_videos(v, out)
+    return out
+
+
+def youtube():
+    channels = re.findall(r'"(\w+/[\w.]+)" to Channel\("([\w-]+)", "([^"]+)"\)', HIGHLIGHTS_KT.read_text())
+    if not channels:
+        record("FAIL", "youtube channels", "CHANNELS map not found in Highlights.kt")
+        return
+    for league, cid, name in channels:
+        s, body = fetch(f"https://www.youtube.com/feeds/videos.xml?channel_id={cid}")
+        try:
+            entries = ET.fromstring(body).findall("a:entry", ATOM)
+        except ET.ParseError:
+            entries = []
+        ok = entries and all(e.findtext("yt:videoId", None, ATOM) and e.findtext("a:title", None, ATOM) and e.findtext("a:published", None, ATOM) for e in entries[:5])
+        record("OK" if ok else "FAIL", f"youtube feed {league} ({name})", "" if ok else f"HTTP {s}, {len(entries)} entries")
+    league, cid, name = next(c for c in channels if c[0] == "basketball/nba")
+    s, body = fetch(f"https://www.youtube.com/channel/{cid}/search?query=highlights")
+    html = body.decode("utf-8", "replace")
+    try:
+        data = yt_initial_data(html)
+    except ValueError:
+        data = None
+    if data is None:
+        # a consent or bot-check page from a datacenter IP isn't a parser problem
+        record("WARN", "youtube channel search", f"HTTP {s}, no ytInitialData")
+        return
+    vids = yt_videos(data, [])
+    ok = vids and all(v.get("videoId") and v.get("publishedTimeText") for v in vids[:5])
+    with_len = sum(1 for v in vids if v.get("lengthText"))
+    record("OK" if ok else "FAIL", "youtube channel search", f"{len(vids)} videos, {with_len} with length" if ok else f"{len(vids)} videos parsed")
+
+
 def backups(write):
     path = ROOT / "docs/data-sources.json"
     doc = json.loads(path.read_text())
@@ -293,6 +351,7 @@ def main():
         special_leagues()
         catalog()
         rss()
+        youtube()
     width = max(len(r[1]) for r in results)
     for level, name, detail in results:
         print(f"{level:4}  {name.ljust(width)}  {detail}")

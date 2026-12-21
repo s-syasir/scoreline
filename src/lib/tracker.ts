@@ -35,6 +35,12 @@ export function trackerConfig() {
       all: !p.teamsOnly && !!leagues[leagueKey(p.sport, p.league)]?.notify,
     })),
     teams: Object.values(teams).map((t) => ({ sport: t.sport, id: t.id, notify: t.notify })),
+    // Highlights cover bell-on leagues and every followed team, bell or not.
+    highlights: buildFetchPlan(Object.fromEntries(notifyLeagues.map((k) => [k, leagues[k]])), teams).map((p) => ({
+      sport: p.sport,
+      league: p.league,
+      all: !p.teamsOnly && !!leagues[leagueKey(p.sport, p.league)]?.notify,
+    })),
     // Briefings cover everything followed, bells or not.
     briefing: {
       slots: briefings.filter((b) => b.on && b.days.length).map((b) => ({ h: b.h, m: b.m, days: b.days })),

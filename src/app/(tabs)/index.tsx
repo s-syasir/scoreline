@@ -13,6 +13,7 @@ import { TAB_BAR_SPACE } from '../../components/TabBar';
 import { LeagueGroup, useMatches } from '../../hooks/useMatches';
 import { useFollow, teamKey } from '../../store/follow';
 import { longDate } from '../../lib/format';
+import { LiveTracker } from '../../lib/tracker';
 
 type Filter = 'all' | 'live' | 'mine';
 
@@ -201,7 +202,7 @@ export default function Matches() {
         </View>
       )}
       contentContainerStyle={{ paddingBottom: TAB_BAR_SPACE + insets.bottom }}
-      refreshControl={<RefreshControl refreshing={refreshing} onRefresh={() => { refetch(); }} tintColor={C.accent} colors={[C.accentInk]} progressBackgroundColor={C.accent} />}
+      refreshControl={<RefreshControl refreshing={refreshing} onRefresh={() => { refetch(); LiveTracker?.syncNow(); }} tintColor={C.accent} colors={[C.accentInk]} progressBackgroundColor={C.accent} />}
     />
   );
 }

@@ -18,6 +18,7 @@ More screenshots are in [`fastlane/metadata/android/en-US/images/phoneScreenshot
   - Squad shows depth chart starters (NBA on a court, MLB on a diamond, NFL units, NHL lines) with injury status, details and expected return.
   - Football clubs get the usual starting XI computed from their last six lineups. ESPN publishes no football injury data, so regulars missing from the latest matchday squad are flagged instead.
 - **News**: stories for what you follow, plus a transfers and trades feed. ESPN stories open in a built-in reader with photos and links between stories, no ads or cookie banners.
+- **Highlights**: once a game you follow (bell on, or a followed team) has finished, the app watches the league's official YouTube channel and notifies you when the highlights are up. The match page gets a Highlights tab with the full highlights and, for football, goal clips. Videos open as plain YouTube links, so Android hands them to whatever app you've set for them (NewPipe, PipePipe, a URL checker, the YouTube app). For older games, the tab's "Search again" button looks them up on demand.
 - **Alerts**: kick-off, goals and scores, red cards, half-time and periods, full time, and a pinned live-scores notification. Every alert has a Mute button for that match; muted matches are listed on the Matches tab to unmute.
 - **Daily briefings**: one notification at times you choose listing today's games for everything you follow.
 - **Backup**: automatic backup of your follows and settings to a folder you choose, with restore.
@@ -52,7 +53,8 @@ Scoreline has no backend, no account and no API key. The phone talks straight to
 
 ```
  ESPN public JSON ──┐                        ┌─> screens (React Native)
- BBC Sport RSS ─────┼─> fetch on the phone ──┤
+ BBC Sport RSS ─────┤
+ YouTube channels ──┼─> fetch on the phone ──┤
                     │                        └─> Kotlin tracker ─> alerts, pinned score
  your follows (MMKV on device) ─> decides what gets fetched
 ```
@@ -108,13 +110,34 @@ ESPN doesn't publish everything the app shows, so some of it is computed locally
 - **Depth charts**: ESPN's position lists are laid out on a court, diamond, NFL units or NHL lines, with injury status merged in.
 - **Alerts**: score and status changes are found by comparing each poll with the last one.
 
+### Highlights from YouTube
+
+Each league maps to one official channel (see `CHANNELS` in [`Highlights.kt`](modules/live-tracker/android/src/main/java/io/github/s_syasir/scoreline/tracker/Highlights.kt)):
+
+| League | Channel |
+| --- | --- |
+| Premier League | NBC Sports |
+| Champions League | CBS Sports Golazo |
+| MLS | MLS |
+| World Cup | FOX Soccer |
+| NBA, WNBA, NFL, NHL, MLB, UFC | the league's own channel |
+
+Two keyless sources are used, both plain web pages any browser can load:
+
+- The channel's public RSS feed (`youtube.com/feeds/videos.xml?channel_id=...`). It's cheap and exact but only lists the latest 15 uploads, which on a busy channel is a few hours.
+- The channel's search page, for anything that has already scrolled out of the feed.
+
+A video matches when its title says "highlights" and names both teams (or, for UFC, the event number), and the date in the title or the upload time fits the game. Previews, press conferences, reactions and classic re-airs are skipped. Football clips naming both teams and posted during the match become the "Goals and moments" list.
+
+In the background the tracker checks the feed after every poll once a followed game has finished, and searches the channel at most four times, two hours apart. It gives up 12 hours after the game. Each game notifies once, and the Mute button works the same as on score alerts.
+
 ### Storage
 
 Follows, settings and the muted list never leave the phone:
 
 - The app keeps follows and settings in MMKV.
 - It copies the follow tree into Android SharedPreferences so the native tracker can read it without starting the JS engine.
-- Mutes live in the tracker's SharedPreferences.
+- Mutes and found highlights live in the tracker's SharedPreferences. Highlights are dropped ten days after the game.
 - Backups are plain JSON in a folder you pick through Android's file picker (suggested: `Download/Scoreline`).
 
 ### Alerts without push services
@@ -130,11 +153,11 @@ Android only lets an app start a foreground service from the background in a few
 
 ### If ESPN changes
 
-These feeds are free and keyless but **unofficial and not free software**. They can change or disappear without notice. Scoreline is not affiliated with ESPN, the BBC, or any league or team. Logos belong to their owners.
+These feeds are free and keyless but **unofficial and not free software**. They can change or disappear without notice. Scoreline is not affiliated with ESPN, the BBC, YouTube, or any league or team. Logos belong to their owners.
 
 `python3 scripts/api_probe.py` hits every endpoint and checks every field the app reads, across one league per sport, all catalog leagues and the RSS feeds. It exits non-zero if anything broke. A GitHub Action ([`.github/workflows/api-probe.yml`](.github/workflows/api-probe.yml)) runs it every Monday and opens an issue when something fails. Tested fallback sources (ESPN's other hosts, official NHL and MLB APIs, Jolpica F1, OpenLigaDB, TheSportsDB and more), with what each covers and when it was last checked, are in [docs/DATA_SOURCES.md](docs/DATA_SOURCES.md).
 
-Network requests go only to ESPN, its image CDN and the BBC.
+Network requests go only to ESPN, its image CDN, the BBC and YouTube. YouTube (Google) only sees requests for the feeds and search pages of the league channels above, after games you follow, plus thumbnails from `i.ytimg.com` when you open a Highlights tab. Playing a video is up to the app you open it in.
 
 ## Building
 

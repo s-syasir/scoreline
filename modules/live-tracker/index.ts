@@ -30,6 +30,9 @@ interface Native {
   testBriefing(): Promise<void>;
   getMuted(): Promise<MutedEvent[]>;
   unmute(key: string): Promise<void>;
+  highlightLeagues(): string[];
+  getHighlights(key: string): Promise<string>;
+  findHighlights(game: string): Promise<string>;
 }
 
 export default requireOptionalNativeModule<Native>('LiveTracker');

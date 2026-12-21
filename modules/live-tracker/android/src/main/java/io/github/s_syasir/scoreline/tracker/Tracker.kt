@@ -41,6 +41,7 @@ data class Config(
   val teams: List<TeamCfg>,
   val briefSlots: List<BriefSlot> = emptyList(),
   val briefLeagues: List<BriefLeague> = emptyList(),
+  val hlLeagues: List<LeagueCfg> = emptyList(),
 ) {
   companion object {
     fun parse(s: String?): Config? {
@@ -57,6 +58,7 @@ data class Config(
         val bl = br.optJSONArray("leagues") ?: JSONArray()
         val lg = o.optJSONArray("leagues") ?: JSONArray()
         val tm = o.optJSONArray("teams") ?: JSONArray()
+        val hl = o.optJSONArray("highlights") ?: JSONArray()
         Config(
           o.optBoolean("enabled", true),
           prefs,
@@ -72,6 +74,9 @@ data class Config(
           },
           (0 until bl.length()).map { bl.getJSONObject(it) }.map {
             BriefLeague(it.getString("sport"), it.getString("league"), it.optString("name"), it.optBoolean("teamsOnly"))
+          },
+          (0 until hl.length()).map { hl.getJSONObject(it) }.map {
+            LeagueCfg(it.getString("sport"), it.getString("league"), it.optString("name"), it.optBoolean("all"))
           },
         )
       } catch (e: Exception) {
@@ -102,6 +107,8 @@ data class Snap(
   val title: String,
   val lastScorer: String,
   val ids: Set<String>,
+  val homeNames: List<String> = emptyList(),
+  val awayNames: List<String> = emptyList(),
 ) {
   fun toJson(): JSONObject = JSONObject()
     .put("state", state).put("status", status).put("period", period)
@@ -247,18 +254,31 @@ object Tracker {
         title = if (multi) ev.optString("name") else "",
         lastScorer = scorer,
         ids = setOf(hid, aid),
+        homeNames = names(team(home), lc.sport),
+        awayNames = names(team(away), lc.sport),
       )
     }
     return out
   }
+
+  // Every form a broadcaster might put in a video title; soccer nicknames ("Red Devils") never appear there.
+  private fun names(t: JSONObject, sport: String): List<String> =
+    listOfNotNull(
+      t.optString("displayName"), t.optString("shortDisplayName"), t.optString("name"),
+      t.optString("nickname").takeIf { sport != "soccer" },
+    ).filter { it.isNotBlank() }.distinct()
+
+  private fun hlLabel(s: Snap) = if (s.title.isNotEmpty()) s.title else scoreLine(s)
 
   private fun relevant(cfg: Config, lc: LeagueCfg, s: Snap): Boolean {
     if (lc.all) return true
     return cfg.teams.any { it.notify && it.sport == s.sport && s.ids.contains(it.id) }
   }
 
+  private fun followsTeam(cfg: Config, s: Snap) = cfg.teams.any { it.sport == s.sport && s.ids.contains(it.id) }
+
   @Synchronized
-  fun poll(ctx: Context): PollResult {
+  fun poll(ctx: Context, fromService: Boolean = false): PollResult {
     val cfg = config(ctx) ?: return PollResult(emptyList(), emptyList())
     if (!cfg.enabled) return PollResult(emptyList(), emptyList())
     ensureChannels(ctx)
@@ -273,7 +293,12 @@ object Tracker {
     val seen = HashSet<String>()
     val muted = Mute.all(ctx)
     var err = ""
-    for (lc in cfg.leagues) {
+    val finished = ArrayList<HlGame>()
+    val alertKeys = cfg.leagues.map { "${it.sport}/${it.league}" }.toSet()
+    // Leagues where only followed teams (no bell) need highlights are polled too, but never alert.
+    val extra = cfg.hlLeagues.filter { "${it.sport}/${it.league}" !in alertKeys && Highlights.channelFor(it.sport, it.league) != null }
+    for (lc in cfg.leagues + extra) {
+      val alerts = "${lc.sport}/${lc.league}" in alertKeys
       val snaps = try {
         snapsFor(lc)
       } catch (e: Exception) {
@@ -284,7 +309,11 @@ object Tracker {
       for (s in snaps) {
         val key = "${s.sport}/${s.league}/${s.id}"
         if (!seen.add("${s.sport}/${s.id}")) continue
-        if (!relevant(cfg, lc, s)) continue
+        val bell = alerts && relevant(cfg, lc, s)
+        if (s.state == "post" && (bell || followsTeam(cfg, s) || (!alerts && lc.all))) {
+          finished += HlGame(s.sport, s.league, s.id, s.date, s.homeNames, s.awayNames, s.title, hlLabel(s))
+        }
+        if (!bell) continue
         val prev = stateJson.optJSONObject(key)
         val quiet = Mute.isMuted(muted, s)
         // Muted games still update their state, so unmuting doesn't replay what was missed.
@@ -301,6 +330,11 @@ object Tracker {
     val keys = stateJson.keys().asSequence().toList()
     for (k in keys) if (stateJson.optJSONObject(k)?.optLong("date", 0L)?.let { it in 1 until cutoff } == true) stateJson.remove(k)
     Mute.prune(ctx, cutoff)
+    try {
+      Highlights.process(ctx, finished, muted, throttle = fromService)
+    } catch (e: Exception) {
+      Log.w(TAG, "highlights failed", e)
+    }
     sp.edit()
       .putString("state", stateJson.toString())
       .putLong("lastPoll", System.currentTimeMillis())
