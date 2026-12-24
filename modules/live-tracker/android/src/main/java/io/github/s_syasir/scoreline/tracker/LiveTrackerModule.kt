@@ -90,6 +90,7 @@ class LiveTrackerModule : Module() {
     }
 
     AsyncFunction("getMuted") {
+      Mute.prune(ctx)
       val m = Mute.all(ctx)
       m.keys().asSequence().toList().mapNotNull { k ->
         val o = m.optJSONObject(k) ?: return@mapNotNull null

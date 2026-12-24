@@ -6,6 +6,7 @@ import android.content.Context
 import android.content.Intent
 import androidx.core.app.NotificationManagerCompat
 import org.json.JSONObject
+import java.util.Calendar
 
 object Mute {
   // Separate from Tracker's lock so a mute tap never waits behind a network poll.
@@ -35,10 +36,22 @@ object Mute {
 
   fun unmute(ctx: Context, key: String) = edit(ctx) { it.remove(key) }
 
-  fun prune(ctx: Context, before: Long) = edit(ctx) { m ->
-    for (k in m.keys().asSequence().toList()) {
-      val d = m.optJSONObject(k)?.optLong("date", 0L) ?: 0L
-      if (d in 1 until before) m.remove(k)
+  // A mute ends with its game's day; the 6 h guard keeps late games muted past midnight until they finish.
+  private fun expired(date: Long, now: Long): Boolean {
+    if (date <= 0L) return false
+    val today = Calendar.getInstance().apply {
+      set(Calendar.HOUR_OF_DAY, 0); set(Calendar.MINUTE, 0); set(Calendar.SECOND, 0); set(Calendar.MILLISECOND, 0)
+    }.timeInMillis
+    return date < today && now - date >= 6 * 3600_000L
+  }
+
+  fun prune(ctx: Context) {
+    val now = System.currentTimeMillis()
+    if (all(ctx).let { m -> m.keys().asSequence().none { expired(m.optJSONObject(it)?.optLong("date", 0L) ?: 0L, now) } }) return
+    edit(ctx) { m ->
+      for (k in m.keys().asSequence().toList()) {
+        if (expired(m.optJSONObject(k)?.optLong("date", 0L) ?: 0L, now)) m.remove(k)
+      }
     }
   }
 

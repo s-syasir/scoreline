@@ -398,7 +398,7 @@ object Tracker {
     val cutoff = System.currentTimeMillis() - 3 * 86400_000L
     val keys = stateJson.keys().asSequence().toList()
     for (k in keys) if (stateJson.optJSONObject(k)?.optLong("date", 0L)?.let { it in 1 until cutoff } == true) stateJson.remove(k)
-    Mute.prune(ctx, cutoff)
+    Mute.prune(ctx)
     try {
       postResults(ctx, results)
     } catch (e: Exception) {

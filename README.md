@@ -153,7 +153,7 @@ There is no server to send push notifications, so a small Kotlin module (`module
 2. The alarm starts a foreground service that polls the ESPN scoreboard every 30 seconds while one of those games is live, compares it with the last poll, and posts alerts. It stops itself once nothing is live.
    Competitions with the bell on don't start the service: their final scores are picked up by whichever poll runs next (the service's 30-second loop if one of your teams is playing, otherwise the 15-minute job) and added to that day's results notification.
 3. Briefings are their own exact alarms, and each one also refreshes the kick-off alarms.
-4. The Mute button on an alert or match page (or a long-press in the Matches list) writes the match to a muted list. Muted games keep updating quietly but post nothing, and they drop off the list three days after kick-off.
+4. The Mute button on an alert or match page (or a long-press in the Matches list) writes the match to a muted list. Muted games keep updating quietly but post nothing, and they drop off the list once their game day is over (the day after, or six hours after kick-off for late games).
 
 5. Quiet hours are checked when each notification is posted: inside the window it goes out silently.
 
