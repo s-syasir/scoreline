@@ -2,7 +2,7 @@
 
 Live scores, match centre, squads and injuries, news and match alerts for the sports, competitions and teams you follow. Android, React Native (Expo). No account, no tracking, no Google Play Services.
 
-<p><img src="fastlane/metadata/android/en-US/images/phoneScreenshots/1.png" width="200" alt="Matches"> <img src="fastlane/metadata/android/en-US/images/phoneScreenshots/2.png" width="200" alt="Match highlights"> <img src="fastlane/metadata/android/en-US/images/phoneScreenshots/8.png" width="200" alt="Live match centre"> <img src="fastlane/metadata/android/en-US/images/phoneScreenshots/3.png" width="200" alt="Football starting XI"></p>
+<p><img src="fastlane/metadata/android/en-US/images/phoneScreenshots/1.png" width="200" alt="Matches"> <img src="fastlane/metadata/android/en-US/images/phoneScreenshots/2.png" width="200" alt="Match highlights"> <img src="fastlane/metadata/android/en-US/images/phoneScreenshots/8.png" width="200" alt="Match centre"> <img src="fastlane/metadata/android/en-US/images/phoneScreenshots/3.png" width="200" alt="Football starting XI"></p>
 
 More screenshots are in [`fastlane/metadata/android/en-US/images/phoneScreenshots`](fastlane/metadata/android/en-US/images/phoneScreenshots).
 
