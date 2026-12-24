@@ -107,17 +107,9 @@ export const MatchRow = memo(function MatchRow({ m, last }: { m: Match; last?: b
       </View>
       {m.kind === 'team' ? (
         <View style={{ flex: 1, gap: 9 }}>
-          {m.sport === 'soccer' ? (
-            <>
-              <TeamLine side={m.home} m={m} dim={homeDim} followed={fh} />
-              <TeamLine side={m.away} m={m} dim={awayDim} followed={fa} />
-            </>
-          ) : (
-            <>
-              <TeamLine side={m.away} m={m} dim={awayDim} followed={fa} />
-              <TeamLine side={m.home} m={m} dim={homeDim} followed={fh} />
-            </>
-          )}
+          {/* Home team first in every sport, matching the match page header. */}
+          <TeamLine side={m.home} m={m} dim={homeDim} followed={fh} />
+          <TeamLine side={m.away} m={m} dim={awayDim} followed={fa} />
         </View>
       ) : (
         <SpecialRow m={m} />
@@ -130,7 +122,7 @@ const styles = StyleSheet.create({
   row: { flexDirection: 'row', alignItems: 'center', paddingVertical: 13, paddingRight: 16, paddingLeft: 4 },
   divider: { borderBottomWidth: StyleSheet.hairlineWidth, borderBottomColor: C.line },
   liveBar: { position: 'absolute', left: 0, top: 14, bottom: 14, width: 3, borderRadius: 2, backgroundColor: C.live },
-  status: { width: 62, alignItems: 'center', justifyContent: 'center', paddingHorizontal: 4 },
+  status: { width: 70, alignItems: 'center', justifyContent: 'center', paddingHorizontal: 2 },
   teamLine: { flexDirection: 'row', alignItems: 'center', gap: 10 },
   redRow: { flexDirection: 'row', gap: 2 },
   redCard: { width: 7, height: 10, borderRadius: 1.5, backgroundColor: C.red },

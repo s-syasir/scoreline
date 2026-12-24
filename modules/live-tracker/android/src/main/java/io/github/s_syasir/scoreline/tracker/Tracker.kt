@@ -420,8 +420,7 @@ object Tracker {
 
   private fun scoreLine(s: Snap) = when {
     s.title.isNotEmpty() -> s.title
-    s.sport == "soccer" -> "${s.home} ${s.hs} – ${s.aws} ${s.away}"
-    else -> "${s.away} ${s.aws} – ${s.hs} ${s.home}"
+    else -> "${s.home} ${s.hs} – ${s.aws} ${s.away}"
   }
 
   private fun diffAndNotify(ctx: Context, p: Prefs, prev: JSONObject, s: Snap) {
@@ -585,8 +584,7 @@ object Tracker {
   fun ongoingText(live: List<Snap>): String = live.joinToString("  ·  ") {
     when {
       it.title.isNotEmpty() -> "${it.title} ${it.short}"
-      it.sport == "soccer" -> "${it.homeAbbr} ${it.hs}-${it.aws} ${it.awayAbbr} ${it.short}"
-      else -> "${it.awayAbbr} ${it.aws}-${it.hs} ${it.homeAbbr} ${it.short}"
+      else -> "${it.homeAbbr} ${it.hs}-${it.aws} ${it.awayAbbr} ${it.short}"
     }
   }
 

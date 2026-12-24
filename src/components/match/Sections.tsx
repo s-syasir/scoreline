@@ -238,8 +238,8 @@ export function LineScore({ m }: { m: Match }) {
               {m.sport === 'baseball' ? 'R' : 'T'}
             </T>
           </View>
-          {row(m.away, al)}
           {row(m.home, hl)}
+          {row(m.away, al)}
         </View>
       </ScrollView>
     </Card>
@@ -316,14 +316,14 @@ export function ScoringPlays({ plays, m }: { plays: any[]; m: Match }) {
               </T>
             </View>
             <View style={styles.playScore}>
-              <T num size={13} color={!home ? C.text : C.textMute}>
-                {p.awayScore}
+              <T num size={13} color={home ? C.text : C.textMute}>
+                {p.homeScore}
               </T>
               <T num size={13} color={C.textMute}>
                 -
               </T>
-              <T num size={13} color={home ? C.text : C.textMute}>
-                {p.homeScore}
+              <T num size={13} color={!home ? C.text : C.textMute}>
+                {p.awayScore}
               </T>
             </View>
           </View>
@@ -378,7 +378,7 @@ export function Leaders({ leaders, m }: { leaders: any[]; m: Match }) {
 export function BoxScore({ players, m }: { players: any[]; m: Match }) {
   const [team, setTeam] = useState(0);
   if (!players?.length) return <NoData text="Box score appears once the game starts." />;
-  const ordered = [...players].sort((a, b) => Number(String(a.team?.id) !== m.away.id) - Number(String(b.team?.id) !== m.away.id));
+  const ordered = [...players].sort((a, b) => Number(String(a.team?.id) !== m.home.id) - Number(String(b.team?.id) !== m.home.id));
   const t = ordered[team] ?? ordered[0];
   return (
     <View style={{ gap: 12 }}>

@@ -80,14 +80,12 @@ object Briefing {
 
   private fun matchup(s: Snap) = when {
     s.title.isNotEmpty() -> s.title
-    s.sport == "soccer" -> "${s.home} vs ${s.away}"
-    else -> "${s.away} @ ${s.home}"
+    else -> "${s.home} vs ${s.away}"
   }
 
   private fun score(s: Snap) = when {
     s.title.isNotEmpty() -> s.title
-    s.sport == "soccer" -> "${s.home} ${s.hs}-${s.aws} ${s.away}"
-    else -> "${s.away} ${s.aws}-${s.hs} ${s.home}"
+    else -> "${s.home} ${s.hs}-${s.aws} ${s.away}"
   }
 
   fun run(ctx: Context) {

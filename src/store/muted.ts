@@ -18,7 +18,7 @@ export const muteKey = (sport: string, id: string) => `${sport}/${id}`;
 // Same label format the tracker writes when muting from a notification.
 function label(m: Match) {
   if (m.title) return m.title;
-  return m.sport === 'soccer' ? `${m.home.short} vs ${m.away.short}` : `${m.away.short} at ${m.home.short}`;
+  return `${m.home.short} vs ${m.away.short}`;
 }
 
 export const useMuted = create<MutedState>()((set, get) => ({

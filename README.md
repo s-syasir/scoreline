@@ -9,7 +9,7 @@ More screenshots are in [`fastlane/metadata/android/en-US/images/phoneScreenshot
 ## Features
 
 - **Three tabs**: Matches, News and Settings. What you follow lives at the top of Settings, with the full sport, competition and team picker one tap away. Following a team covers all its competitions, cups included.
-- **Matches**: day strip, live and "my teams" filters, a hero carousel for your teams, league cards with live minute, red cards and followed-team markers. Long-press any game to mute or unmute it. Refreshes every 20 seconds while anything is live.
+- **Matches**: day strip, live and "my teams" filters, a hero carousel for your teams, league cards with live minute, red cards and followed-team markers. The home team is listed first in every sport, as in the Premier League, so "Knicks, Spurs" means the Spurs are at the Knicks. Long-press any game to mute or unmute it. Refreshes every 20 seconds while anything is live.
 - **Match centre**, sport-aware:
   - Football: key moments timeline, stat comparison, lineups on a pitch (formation, goals, cards, subs), table.
   - NBA, NFL, NHL, MLB: line score, win probability, scoring plays, top performers, full box score, standings.

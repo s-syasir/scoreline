@@ -26,8 +26,7 @@ object Mute {
 
   fun label(s: Snap) = when {
     s.title.isNotEmpty() -> s.title
-    s.sport == "soccer" -> "${s.home} vs ${s.away}"
-    else -> "${s.away} at ${s.home}"
+    else -> "${s.home} vs ${s.away}"
   }
 
   fun mute(ctx: Context, sport: String, league: String, id: String, label: String, date: Long) = edit(ctx) {

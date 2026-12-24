@@ -46,7 +46,7 @@ const CHANNEL: Record<string, string> = {
 
 function gameJson(m: Match) {
   const names = (s: Match['home']) => [s.name, s.short].filter((n, i, a) => n && n !== 'TBD' && a.indexOf(n) === i);
-  const label = m.title || (m.sport === 'soccer' ? `${m.home.short} ${m.home.score ?? ''}–${m.away.score ?? ''} ${m.away.short}` : `${m.away.short} ${m.away.score ?? ''}–${m.home.score ?? ''} ${m.home.short}`);
+  const label = m.title || `${m.home.short} ${m.home.score ?? ''}–${m.away.score ?? ''} ${m.away.short}`;
   return JSON.stringify({
     sport: m.sport,
     league: m.league,
